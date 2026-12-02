@@ -458,10 +458,7 @@ extension W3C.XML {
             }
         }
 
-        let machineParser =
-            Parse.machineElement(maxDepth: maxDepth)
-            as Machine::Machine.Parser.Parser<ArraySlice<Byte>, Element, Parse.Error>
-        let root = try machineParser.parse(&input)
+        let root = try Parse.element(&input, maxDepth: maxDepth)
 
         var epilogue: [Content] = []
         while true {
@@ -499,9 +496,6 @@ extension W3C.XML {
         var input = [Byte](utf8: String(string))[...]
         Parse.Whitespace<ArraySlice<Byte>>().parse(&input)
 
-        let machineParser =
-            Parse.machineElement(maxDepth: maxDepth)
-            as Machine::Machine.Parser.Parser<ArraySlice<Byte>, Element, Parse.Error>
-        return try machineParser.parse(&input)
+        return try Parse.element(&input, maxDepth: maxDepth)
     }
 }

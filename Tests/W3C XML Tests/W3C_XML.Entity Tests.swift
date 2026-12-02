@@ -75,6 +75,13 @@ extension `W3C.XML.Entity Tests` {
         }
 
         @Test
+        func `an undeclared entity in a nested element is still unknown`() {
+            #expect(throws: W3C.XML.Parse.Error.unknownEntity("other")) {
+                _ = try W3C.XML.parse(#"<!DOCTYPE a [<!ENTITY e "x">]><a><b>text &other;</b></a>"#)
+            }
+        }
+
+        @Test
         func `a recursive entity is refused`() {
             #expect(throws: W3C.XML.Parse.Error.recursiveEntity("a")) {
                 _ = try W3C.XML.parse(#"<!DOCTYPE r [<!ENTITY a "&b;"><!ENTITY b "&a;">]><r>&a;</r>"#)

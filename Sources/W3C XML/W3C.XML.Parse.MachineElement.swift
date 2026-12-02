@@ -159,7 +159,8 @@ extension W3C.XML.Parse {
     }
 
     static func machineElement<Input: Cursor.`Protocol`>(
-        maxDepth: Int = 10000
+        maxDepth: Int = 10000,
+        text failure: TextFailure
     ) -> Machine::Machine.Parser.Parser<Input, W3C.XML.Element, W3C.XML.Parse.Error>
     where Input: Sendable, Input.Element == Byte, Input.Failure == Never {
         typealias Builder = Machine::Machine.Parser.Builder<Input, W3C.XML.Parse.Error>
@@ -194,7 +195,7 @@ extension W3C.XML.Parse {
                 ).map({ W3C.XML.Content.instruction($0) }, in: &builder)
 
                 let text: Expr<W3C.XML.Content> = Machine::Machine.Parser.leaf(
-                    NonEmptyTextContent<Input>(),
+                    RecordedTextContent<Input>(failure: failure),
                     in: &builder
                 ).map({ W3C.XML.Content.text($0) }, in: &builder)
 
@@ -342,6 +343,65 @@ extension W3C.XML.Parse {
             }
 
             return String(decoding: result, as: UTF8.self)
+        }
+    }
+}
+
+extension W3C.XML.Parse {
+
+    /// The first error of malformed text content, such as an undeclared entity reference.
+    ///
+    /// The machine's content loop backtracks over an item that fails, and so does each enclosing
+    /// element, so the machine reports the end tag it then misses. Text that fails for any reason
+    /// but being absent leaves the document unparseable, so its error is the one to report.
+    @usableFromInline
+    final class TextFailure {
+        @usableFromInline var error: W3C.XML.Parse.Error?
+
+        @usableFromInline
+        init() {}
+    }
+
+    @usableFromInline
+    struct RecordedTextContent<Input: Cursor.`Protocol`>: Parser::Parsing
+    where Input: Sendable, Input.Element == Byte, Input.Failure == Never {
+
+        @usableFromInline typealias Output = String
+        @usableFromInline typealias Failure = W3C.XML.Parse.Error
+
+        @usableFromInline let failure: TextFailure
+
+        @usableFromInline
+        init(failure: TextFailure) {
+            self.failure = failure
+        }
+
+        @usableFromInline
+        func parse(_ input: inout Input) throws(Failure) -> String {
+            do throws(Failure) {
+                return try NonEmptyTextContent<Input>().parse(&input)
+            } catch .expected("text content") {
+                throw .expected("text content")
+            } catch {
+                if failure.error == nil { failure.error = error }
+                throw error
+            }
+        }
+    }
+
+    /// Parses one element with the machine, reporting malformed text content by its own error.
+    static func element(
+        _ input: inout ArraySlice<Byte>,
+        maxDepth: Int
+    ) throws(W3C.XML.Parse.Error) -> W3C.XML.Element {
+        let failure = TextFailure()
+        let parser =
+            machineElement(maxDepth: maxDepth, text: failure)
+            as Machine::Machine.Parser.Parser<ArraySlice<Byte>, W3C.XML.Element, W3C.XML.Parse.Error>
+        do throws(W3C.XML.Parse.Error) {
+            return try parser.parse(&input)
+        } catch {
+            throw failure.error ?? error
         }
     }
 }

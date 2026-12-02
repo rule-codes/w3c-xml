@@ -187,10 +187,7 @@ extension W3C.XML.Entity.Expansion {
         wrapped.append(contentsOf: [Byte](utf8: "</x>"))
         var input = wrapped[...]
 
-        let parser =
-            W3C.XML.Parse.machineElement(maxDepth: maxDepth)
-            as Machine::Machine.Parser.Parser<ArraySlice<Byte>, W3C.XML.Element, W3C.XML.Parse.Error>
-        _ = try parser.parse(&input)
+        _ = try W3C.XML.Parse.element(&input, maxDepth: maxDepth)
         guard input.xmlPeek() == nil else {
             throw .expected("well-formed replacement text for entity \(name)")
         }
