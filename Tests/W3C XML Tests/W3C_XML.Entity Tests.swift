@@ -93,7 +93,11 @@ extension `W3C.XML.Entity Tests` {
             #expect(throws: W3C.XML.Parse.Error.entityDepthExceeded(limit: 2)) {
                 _ = try W3C.XML.parse(
                     #"<!DOCTYPE r [<!ENTITY e1 "&e2;"><!ENTITY e2 "&e3;"><!ENTITY e3 "x">]><r>&e1;</r>"#,
-                    entityLimits: { var limits = W3C.XML.Entity.Limits(); limits.depth = 2; return limits }()
+                    entityLimits: {
+                        var limits = W3C.XML.Entity.Limits()
+                        limits.depth = 2
+                        return limits
+                    }()
                 )
             }
         }
@@ -115,7 +119,14 @@ extension `W3C.XML.Entity Tests` {
                 ]><r>&l9;</r>
                 """
             #expect(throws: W3C.XML.Parse.Error.entityExpansionExceeded(limit: 10_000)) {
-                _ = try W3C.XML.parse(document, entityLimits: { var limits = W3C.XML.Entity.Limits(); limits.expandedBytes = 10_000; return limits }())
+                _ = try W3C.XML.parse(
+                    document,
+                    entityLimits: {
+                        var limits = W3C.XML.Entity.Limits()
+                        limits.expandedBytes = 10_000
+                        return limits
+                    }()
+                )
             }
         }
 
