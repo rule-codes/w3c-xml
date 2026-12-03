@@ -1,8 +1,7 @@
 public import Buffer_Linear
-internal import Buffer_Linear_Primitive
 import Byte
 public import Cursor
-import Ownership_Shared_Primitive
+import Buffer_Shared
 import Parser
 public import W3C
 
