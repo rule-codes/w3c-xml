@@ -113,148 +113,148 @@ struct `Parser Tests` {
     }
 }
 
-@Suite(
-    "W3C.XML Error Handling Tests"
-)
-struct ErrorHandlingTests {
-    @Test
-    func `Reject unclosed element`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse("<root>")
-        }
-    }
-
-    @Test
-    func `Reject mismatched tags`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse("<root></other>")
-        }
-    }
-
-    @Test
-    func `Truncated inputs report a typed parse error without terminating`() {
-
-        let document = #"<root id="value"><child>text</child></root>"#
-        (0..<document.count).forEach { length in
-            let truncated = String(document.prefix(length))
-            #expect(throws: W3C.XML.Parse.Error.self, "input: \(truncated)") {
-                _ = try W3C.XML.parse(truncated)
+extension `Parser Tests` {
+    @Suite
+    struct `Error Handling` {
+        @Test
+        func `Reject unclosed element`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse("<root>")
             }
         }
-    }
 
-    @Test
-    func `Input truncated before an attribute value reports a typed parse error`() {
-        #expect(throws: W3C.XML.Parse.Error.self) {
-            _ = try W3C.XML.parse("<root attr=")
+        @Test
+        func `Reject mismatched tags`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse("<root></other>")
+            }
         }
-        #expect(throws: W3C.XML.Parse.Error.self) {
-            _ = try W3C.XML.parse(#"<root attr=""#)
-        }
-    }
 
-    @Test
-    func `Reject missing root element`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse("")
-        }
-    }
+        @Test
+        func `Truncated inputs report a typed parse error without terminating`() {
 
-    @Test
-    func `Reject multiple root elements`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse("<a/><b/>")
+            let document = #"<root id="value"><child>text</child></root>"#
+            (0..<document.count).forEach { length in
+                let truncated = String(document.prefix(length))
+                #expect(throws: W3C.XML.Parse.Error.self, "input: \(truncated)") {
+                    _ = try W3C.XML.parse(truncated)
+                }
+            }
         }
-    }
 
-    @Test
-    func `Reject unterminated comment`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse("<root><!-- unterminated</root>")
+        @Test
+        func `Input truncated before an attribute value reports a typed parse error`() {
+            #expect(throws: W3C.XML.Parse.Error.self) {
+                _ = try W3C.XML.parse("<root attr=")
+            }
+            #expect(throws: W3C.XML.Parse.Error.self) {
+                _ = try W3C.XML.parse(#"<root attr=""#)
+            }
         }
-    }
 
-    @Test
-    func `Reject unterminated CDATA`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse("<root><![CDATA[unterminated</root>")
+        @Test
+        func `Reject missing root element`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse("")
+            }
         }
-    }
 
-    @Test
-    func `Reject unterminated attribute value`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse(#"<root attr="unterminated>"#)
+        @Test
+        func `Reject multiple root elements`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse("<a/><b/>")
+            }
         }
-    }
 
-    @Test
-    func `Reject invalid entity reference`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse("<root>&invalid;</root>")
+        @Test
+        func `Reject unterminated comment`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse("<root><!-- unterminated</root>")
+            }
         }
-    }
 
-    @Test
-    func `Reject unterminated entity reference`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse("<root>&amp</root>")
+        @Test
+        func `Reject unterminated CDATA`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse("<root><![CDATA[unterminated</root>")
+            }
         }
-    }
 
-    @Test
-    func `Reject invalid numeric character reference`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse("<root>&#xZZZ;</root>")
+        @Test
+        func `Reject unterminated attribute value`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse(#"<root attr="unterminated>"#)
+            }
         }
-    }
 
-    @Test
-    func `Reject less-than in attribute value`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse(#"<root attr="a<b"/>"#)
+        @Test
+        func `Reject invalid entity reference`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse("<root>&invalid;</root>")
+            }
         }
-    }
 
-    @Test
-    func `Reject duplicate attributes`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse(#"<root id="1" id="2"/>"#)
+        @Test
+        func `Reject unterminated entity reference`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse("<root>&amp</root>")
+            }
         }
-    }
 
-    @Test
-    func `Reject invalid element name starting with number`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse("<123/>")
+        @Test
+        func `Reject invalid numeric character reference`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse("<root>&#xZZZ;</root>")
+            }
         }
-    }
 
-    @Test
-    func `Reject unterminated processing instruction`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse("<?xml version=\"1.0\"")
+        @Test
+        func `Reject less-than in attribute value`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse(#"<root attr="a<b"/>"#)
+            }
         }
-    }
 
-    @Test
-    func `Reject invalid XML declaration`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse("<?xml version=\"2.0\"?><root/>")
+        @Test
+        func `Reject duplicate attributes`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse(#"<root id="1" id="2"/>"#)
+            }
         }
-    }
 
-    @Test
-    func `Reject double hyphen in comment`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse("<root><!-- -- --></root>")
+        @Test
+        func `Reject invalid element name starting with number`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse("<123/>")
+            }
         }
-    }
 
-    @Test
-    func `Reject text before root element`() {
-        #expect(throws: (any Swift::Error).self) {
-            _ = try W3C.XML.parse("text<root/>")
+        @Test
+        func `Reject unterminated processing instruction`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse("<?xml version=\"1.0\"")
+            }
+        }
+
+        @Test
+        func `Reject invalid XML declaration`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse("<?xml version=\"2.0\"?><root/>")
+            }
+        }
+
+        @Test
+        func `Reject double hyphen in comment`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse("<root><!-- -- --></root>")
+            }
+        }
+
+        @Test
+        func `Reject text before root element`() {
+            #expect(throws: (any Swift::Error).self) {
+                _ = try W3C.XML.parse("text<root/>")
+            }
         }
     }
 }
@@ -365,10 +365,8 @@ extension `W3C.XML.Encoder Tests` {
 }
 
 extension `Parser Tests` {
-    @Suite(
-        "W3C.XML Parser Edge Cases"
-    )
-    struct ParserEdgeCases {
+    @Suite
+    struct `Edge Case` {
         @Test
         func `Parse empty element with explicit close tag`() throws {
             let doc = try W3C.XML.parse("<root></root>")
@@ -596,141 +594,141 @@ extension `W3C.XML Tests` {
     }
 }
 
-@Suite(
-    "W3C.XML Deep Nesting Tests"
-)
-struct DeepNestingTests {
-    @Test
-    func `Parse 1000-level deep nesting without stack overflow`() throws {
-        var xml = ""
-        (0..<1000).forEach { i in
-            xml += "<level\(i)>"
-        }
-        xml += "deep"
-        (0..<1000).reversed().forEach { i in
-            xml += "</level\(i)>"
+extension `Parser Tests` {
+    @Suite
+    struct `Deep Nesting` {
+        @Test
+        func `Parse 1000-level deep nesting without stack overflow`() throws {
+            var xml = ""
+            (0..<1000).forEach { i in
+                xml += "<level\(i)>"
+            }
+            xml += "deep"
+            (0..<1000).reversed().forEach { i in
+                xml += "</level\(i)>"
+            }
+
+            let doc = try W3C.XML.parse(xml)
+            #expect(doc.root.name.local == "level0")
+
+            var current: W3C.XML.Element? = doc.root
+            (1..<1000).forEach { i in
+                current = current?.child("level\(i)")
+                #expect(current != nil, "Missing level\(i)")
+            }
+            #expect(current?.textContent == "deep")
         }
 
-        let doc = try W3C.XML.parse(xml)
-        #expect(doc.root.name.local == "level0")
+        @Test
+        func `Parse 500-level deep nesting with attributes`() throws {
+            var xml = ""
+            (0..<500).forEach { i in
+                xml += #"<level\#(i) id="\#(i)">"#
+            }
+            xml += "bottom"
+            (0..<500).reversed().forEach { i in
+                xml += "</level\(i)>"
+            }
 
-        var current: W3C.XML.Element? = doc.root
-        (1..<1000).forEach { i in
-            current = current?.child("level\(i)")
-            #expect(current != nil, "Missing level\(i)")
-        }
-        #expect(current?.textContent == "deep")
-    }
+            let doc = try W3C.XML.parse(xml)
+            #expect(doc.root.attribute("id") == "0")
 
-    @Test
-    func `Parse 500-level deep nesting with attributes`() throws {
-        var xml = ""
-        (0..<500).forEach { i in
-            xml += #"<level\#(i) id="\#(i)">"#
-        }
-        xml += "bottom"
-        (0..<500).reversed().forEach { i in
-            xml += "</level\(i)>"
-        }
-
-        let doc = try W3C.XML.parse(xml)
-        #expect(doc.root.attribute("id") == "0")
-
-        var current: W3C.XML.Element? = doc.root
-        (1..<500).forEach { i in
-            current = current?.child("level\(i)")
-            #expect(current?.attribute("id") == "\(i)")
-        }
-    }
-
-    @Test
-    func `Depth limit is enforced`() {
-        var xml = ""
-        (0..<600).forEach { i in
-            xml += "<a\(i)>"
-        }
-        xml += "x"
-        (0..<600).reversed().forEach { i in
-            xml += "</a\(i)>"
+            var current: W3C.XML.Element? = doc.root
+            (1..<500).forEach { i in
+                current = current?.child("level\(i)")
+                #expect(current?.attribute("id") == "\(i)")
+            }
         }
 
-        #expect(throws: W3C.XML.Parse.Error.self) {
-            _ = try W3C.XML.parse(xml, maxDepth: 500)
-        }
-    }
+        @Test
+        func `Depth limit is enforced`() {
+            var xml = ""
+            (0..<600).forEach { i in
+                xml += "<a\(i)>"
+            }
+            xml += "x"
+            (0..<600).reversed().forEach { i in
+                xml += "</a\(i)>"
+            }
 
-    @Test
-    func `Custom depth limit via W3C.XML.parse() directly`() throws {
-        let depth = 37
-        var xml = ""
-        for _ in 0..<depth {
-            xml += "<a>"
-        }
-        xml += "<inner/>"
-        for _ in 0..<depth {
-            xml += "</a>"
+            #expect(throws: W3C.XML.Parse.Error.self) {
+                _ = try W3C.XML.parse(xml, maxDepth: 500)
+            }
         }
 
-        let doc = try W3C.XML.parse(xml, maxDepth: 10000)
-        #expect(doc.root.name.local == "a")
+        @Test
+        func `Custom depth limit via W3C.XML.parse() directly`() throws {
+            let depth = 37
+            var xml = ""
+            for _ in 0..<depth {
+                xml += "<a>"
+            }
+            xml += "<inner/>"
+            for _ in 0..<depth {
+                xml += "</a>"
+            }
+
+            let doc = try W3C.XML.parse(xml, maxDepth: 10000)
+            #expect(doc.root.name.local == "a")
+        }
     }
 }
 
-@Suite(
-    "W3C.XML Round-trip Tests"
-)
-struct RoundtripTests {
-    @Test
-    func `Round-trip simple document`() throws {
-        let original = "<root/>"
-        let doc = try W3C.XML.parse(original)
-        let bytes = doc.root.encode()
-        let output = String(decoding: bytes, as: UTF8.self)
-        #expect(output == original)
-    }
+extension `Parser Tests` {
+    @Suite
+    struct `Round-trip` {
+        @Test
+        func `Round-trip simple document`() throws {
+            let original = "<root/>"
+            let doc = try W3C.XML.parse(original)
+            let bytes = doc.root.encode()
+            let output = String(decoding: bytes, as: UTF8.self)
+            #expect(output == original)
+        }
 
-    @Test
-    func `Round-trip document with content`() throws {
-        let original = try W3C.XML.parse(
-            """
-            <?xml version="1.0"?>
-            <root>
-                <child id="1">First</child>
-                <child id="2">Second</child>
-            </root>
-            """
-        )
+        @Test
+        func `Round-trip document with content`() throws {
+            let original = try W3C.XML.parse(
+                """
+                <?xml version="1.0"?>
+                <root>
+                    <child id="1">First</child>
+                    <child id="2">Second</child>
+                </root>
+                """
+            )
 
-        let bytes = original.encode()
-        let reparsed = try W3C.XML.parse(bytes)
+            let bytes = original.encode()
+            let reparsed = try W3C.XML.parse(bytes)
 
-        #expect(reparsed.declaration?.version == .v1_0)
-        #expect(reparsed.root.name.local == "root")
-        #expect(reparsed.root.children.count == 2)
-    }
+            #expect(reparsed.declaration?.version == .v1_0)
+            #expect(reparsed.root.name.local == "root")
+            #expect(reparsed.root.children.count == 2)
+        }
 
-    @Test
-    func `Round-trip preserves entities`() throws {
-        let doc = try W3C.XML.parse("<root>&lt;&gt;&amp;</root>")
-        let bytes = doc.root.encode()
-        let reparsed = try W3C.XML.parse(bytes)
-        #expect(reparsed.root.textContent == "<>&")
-    }
+        @Test
+        func `Round-trip preserves entities`() throws {
+            let doc = try W3C.XML.parse("<root>&lt;&gt;&amp;</root>")
+            let bytes = doc.root.encode()
+            let reparsed = try W3C.XML.parse(bytes)
+            #expect(reparsed.root.textContent == "<>&")
+        }
 
-    @Test
-    func `Round-trip preserves CDATA`() throws {
-        let doc = try W3C.XML.parse("<root><![CDATA[<script>]]></root>")
-        let bytes = doc.root.encode()
-        let output = String(decoding: bytes, as: UTF8.self)
-        #expect(output.contains("<![CDATA["))
-    }
+        @Test
+        func `Round-trip preserves CDATA`() throws {
+            let doc = try W3C.XML.parse("<root><![CDATA[<script>]]></root>")
+            let bytes = doc.root.encode()
+            let output = String(decoding: bytes, as: UTF8.self)
+            #expect(output.contains("<![CDATA["))
+        }
 
-    @Test
-    func `Round-trip preserves namespaces`() throws {
-        let doc = try W3C.XML.parse(#"<root xmlns="http://example.com" xmlns:ex="http://ex.com"/>"#)
-        let bytes = doc.root.encode()
-        let output = String(decoding: bytes, as: UTF8.self)
-        #expect(output.contains("xmlns=\"http://example.com\""))
-        #expect(output.contains("xmlns:ex=\"http://ex.com\""))
+        @Test
+        func `Round-trip preserves namespaces`() throws {
+            let doc = try W3C.XML.parse(#"<root xmlns="http://example.com" xmlns:ex="http://ex.com"/>"#)
+            let bytes = doc.root.encode()
+            let output = String(decoding: bytes, as: UTF8.self)
+            #expect(output.contains("xmlns=\"http://example.com\""))
+            #expect(output.contains("xmlns:ex=\"http://ex.com\""))
+        }
     }
 }
