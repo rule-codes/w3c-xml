@@ -12,17 +12,20 @@ extension W3C.XML.Parse {
         text failure: TextFailure
     ) -> Machine::Machine.Parser.Prepared<Input, W3C.XML.Element, W3C.XML.Parse.Error>
     where Input: Sendable, Input.Element == Byte, Input.Failure == Never {
-        typealias Builder = Machine::Machine.Parser.Builder<Input, W3C.XML.Parse.Error>
         typealias Expr<T> = Machine::Machine.Parser.Expression<
             Input, W3C.XML.Parse.Error, T
         >
         typealias Ref<T> = Machine::Machine.Parser.Reference<Input, W3C.XML.Parse.Error, T>
 
         return Machine::Machine.Parser.recursive(
-            { (builder: inout Builder, elementRef: Ref<W3C.XML.Element>) -> Expr<W3C.XML.Element> in
+            {
+                (
+                    builder: inout Machine::Machine.Parser.Builder<Input, W3C.XML.Parse.Error>,
+                    elementRef: Ref<W3C.XML.Element>
+                ) -> Expr<W3C.XML.Element> in
 
                 let startTag: Expr<StartTagOutput> = Machine::Machine.Parser.leaf(
-                    StartTag<Input>(),
+                    Start<Input>(),
                     in: &builder
                 )
 
@@ -64,7 +67,7 @@ extension W3C.XML.Parse {
                 )
 
                 let endTagAny: Expr<W3C.XML.Name> = Machine::Machine.Parser.leaf(
-                    EndTagAny<Input>(),
+                    End<Input>(),
                     in: &builder
                 )
 

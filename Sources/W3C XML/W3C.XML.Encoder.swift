@@ -284,25 +284,25 @@ extension W3C.XML.Encoder {
         _ text: String,
         into buffer: inout Buffer
     ) where Buffer.Element == UInt8 {
-        for scalar in text.unicodeScalars {
-            switch scalar.value {
-            case UInt32(UInt8.ascii.lessThanSign):
+        for byte in text.utf8 {
+            switch byte {
+            case UInt8.ascii.lessThanSign:
                 buffer.append(contentsOf: Swift::Array("&lt;".utf8))
 
-            case UInt32(UInt8.ascii.ampersand):
+            case UInt8.ascii.ampersand:
                 buffer.append(contentsOf: Swift::Array("&amp;".utf8))
 
-            case UInt32(UInt8.ascii.greaterThanSign):
+            case UInt8.ascii.greaterThanSign:
                 buffer.append(contentsOf: Swift::Array("&gt;".utf8))
 
-            case UInt32(UInt8.ascii.quotationMark) where options.escapeQuotesInText:
+            case UInt8.ascii.quotationMark where options.escapeQuotesInText:
                 buffer.append(contentsOf: Swift::Array("&quot;".utf8))
 
-            case UInt32(UInt8.ascii.apostrophe) where options.escapeQuotesInText:
+            case UInt8.ascii.apostrophe where options.escapeQuotesInText:
                 buffer.append(contentsOf: Swift::Array("&apos;".utf8))
 
             default:
-                encodeScalarUTF8(scalar, into: &buffer)
+                buffer.append(byte)
             }
         }
     }
@@ -312,18 +312,18 @@ extension W3C.XML.Encoder {
         _ value: String,
         into buffer: inout Buffer
     ) where Buffer.Element == UInt8 {
-        for scalar in value.unicodeScalars {
-            switch scalar.value {
-            case UInt32(UInt8.ascii.lessThanSign):
+        for byte in value.utf8 {
+            switch byte {
+            case UInt8.ascii.lessThanSign:
                 buffer.append(contentsOf: Swift::Array("&lt;".utf8))
 
-            case UInt32(UInt8.ascii.ampersand):
+            case UInt8.ascii.ampersand:
                 buffer.append(contentsOf: Swift::Array("&amp;".utf8))
 
-            case UInt32(UInt8.ascii.quotationMark):
+            case UInt8.ascii.quotationMark:
                 buffer.append(contentsOf: Swift::Array("&quot;".utf8))
 
-            case UInt32(UInt8.ascii.apostrophe) where options.escapeApostrophe:
+            case UInt8.ascii.apostrophe where options.escapeApostrophe:
                 buffer.append(contentsOf: Swift::Array("&apos;".utf8))
 
             case 0x09:
@@ -336,35 +336,8 @@ extension W3C.XML.Encoder {
                 buffer.append(contentsOf: Swift::Array("&#13;".utf8))
 
             default:
-                encodeScalarUTF8(scalar, into: &buffer)
+                buffer.append(byte)
             }
-        }
-    }
-
-    @inlinable
-    package func encodeScalarUTF8<Buffer: RangeReplaceableCollection>(
-        _ scalar: Unicode.Scalar,
-        into buffer: inout Buffer
-    ) where Buffer.Element == UInt8 {
-        let v = scalar.value
-        switch v {
-        case 0x00...0x7F:
-            buffer.append(UInt8(v))
-
-        case 0x80...0x7FF:
-            buffer.append(UInt8(0xC0 | (v >> 6)))
-            buffer.append(UInt8(0x80 | (v & 0x3F)))
-
-        case 0x800...0xFFFF:
-            buffer.append(UInt8(0xE0 | (v >> 12)))
-            buffer.append(UInt8(0x80 | ((v >> 6) & 0x3F)))
-            buffer.append(UInt8(0x80 | (v & 0x3F)))
-
-        default:
-            buffer.append(UInt8(0xF0 | (v >> 18)))
-            buffer.append(UInt8(0x80 | ((v >> 12) & 0x3F)))
-            buffer.append(UInt8(0x80 | ((v >> 6) & 0x3F)))
-            buffer.append(UInt8(0x80 | (v & 0x3F)))
         }
     }
 

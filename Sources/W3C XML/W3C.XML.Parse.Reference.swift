@@ -61,11 +61,12 @@ extension W3C.XML.Parse.Reference {
         var slice = digits[...]
         let value: UInt32
         do {
-            if isHex {
-                value = try ASCII.Hexadecimal.Parser<ArraySlice<Byte>, UInt32>().parse(&slice)
-            } else {
-                value = try ASCII.Decimal.Parser<ArraySlice<Byte>, UInt32>().parse(&slice)
-            }
+            value =
+                if isHex {
+                    try ASCII.Hexadecimal.Parser<ArraySlice<Byte>, UInt32>().parse(&slice)
+                } else {
+                    try ASCII.Decimal.Parser<ArraySlice<Byte>, UInt32>().parse(&slice)
+                }
         } catch {
 
             throw .invalidCharacterReference(isHex ? "&#x..." : "&#...")

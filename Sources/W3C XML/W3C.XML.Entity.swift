@@ -28,11 +28,13 @@ extension W3C.XML.Entity {
         if reference.hasPrefix("x") {
 
             let hex = String(reference.dropFirst())
-            guard hex.unicodeScalars.allSatisfy(\.properties.isASCIIHexDigit) else { return nil }
+            guard hex.utf8.allSatisfy({ (0x30...0x39).contains($0) || (0x41...0x46).contains($0) || (0x61...0x66).contains($0) }) else {
+                return nil
+            }
             codePoint = UInt32(hex, radix: 16)
         } else {
 
-            guard reference.unicodeScalars.allSatisfy({ ("0"..."9").contains($0) }) else { return nil }
+            guard reference.utf8.allSatisfy({ (0x30...0x39).contains($0) }) else { return nil }
             codePoint = UInt32(reference, radix: 10)
         }
 

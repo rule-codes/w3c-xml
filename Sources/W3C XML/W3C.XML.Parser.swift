@@ -1,5 +1,3 @@
-public import Buffer_Linear
-import Buffer_Shared
 import Byte
 public import Cursor
 import Parser
