@@ -135,7 +135,7 @@ struct ErrorHandlingTests {
     func `Truncated inputs report a typed parse error without terminating`() {
 
         let document = #"<root id="value"><child>text</child></root>"#
-        for length in 0..<document.count {
+        (0..<document.count).forEach { length in
             let truncated = String(document.prefix(length))
             #expect(throws: W3C.XML.Parse.Error.self, "input: \(truncated)") {
                 _ = try W3C.XML.parse(truncated)

@@ -1,8 +1,8 @@
 import Cardinal
 public import Cursor
 import Machine
-import Parser
 import Machine_Parser
+import Parser
 public import W3C
 
 extension W3C.XML.Parse {
@@ -202,7 +202,11 @@ extension W3C.XML.Parse {
                     .map({ W3C.XML.Content.element($0) }, in: &builder)
 
                 let contentItem: Expr<W3C.XML.Content> = Machine::Machine.Parser.choice(
-                    elementContent, comment, cdata, pi, text,
+                    elementContent,
+                    comment,
+                    cdata,
+                    pi,
+                    text,
                     in: &builder
                 )
 
@@ -281,7 +285,8 @@ extension W3C.XML.Parse {
                 )
 
                 return Machine::Machine.Parser.choice(
-                    emptyElement, nonEmptyElement,
+                    emptyElement,
+                    nonEmptyElement,
                     in: &builder
                 )
             }
