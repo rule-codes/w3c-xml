@@ -3,7 +3,7 @@ import Byte
 public import Cursor
 import Machine
 import Parser
-import Parser_Machine
+import Machine_Parser
 public import W3C
 
 extension W3C.XML.Parse {

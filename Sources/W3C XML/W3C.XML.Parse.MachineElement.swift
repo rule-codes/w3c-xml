@@ -1,7 +1,8 @@
+import Cardinal
 public import Cursor
 import Machine
 import Parser
-import Parser_Machine
+import Machine_Parser
 public import W3C
 
 extension W3C.XML.Parse {
@@ -161,7 +162,7 @@ extension W3C.XML.Parse {
     static func machineElement<Input: Cursor.`Protocol`>(
         maxDepth: Int = 10000,
         text failure: TextFailure
-    ) -> Machine::Machine.Parser.Parser<Input, W3C.XML.Element, W3C.XML.Parse.Error>
+    ) -> Machine::Machine.Parser.Prepared<Input, W3C.XML.Element, W3C.XML.Parse.Error>
     where Input: Sendable, Input.Element == Byte, Input.Failure == Never {
         typealias Builder = Machine::Machine.Parser.Builder<Input, W3C.XML.Parse.Error>
         typealias Expr<T> = Machine::Machine.Parser.Expression<
@@ -170,8 +171,6 @@ extension W3C.XML.Parse {
         typealias Ref<T> = Machine::Machine.Parser.Reference<Input, W3C.XML.Parse.Error, T>
 
         return Machine::Machine.Parser.recursive(
-            maxDepth: maxDepth,
-            onDepthExceeded: { W3C.XML.Parse.Error.depthExceeded(limit: $0) },
             { (builder: inout Builder, elementRef: Ref<W3C.XML.Element>) -> Expr<W3C.XML.Element> in
 
                 let startTag: Expr<StartTagOutput> = Machine::Machine.Parser.leaf(
@@ -202,8 +201,8 @@ extension W3C.XML.Parse {
                 let elementContent: Expr<W3C.XML.Content> = elementRef.expression(in: &builder)
                     .map({ W3C.XML.Content.element($0) }, in: &builder)
 
-                let contentItem: Expr<W3C.XML.Content> = Machine::Machine.Parser.oneOf(
-                    [elementContent, comment, cdata, pi, text],
+                let contentItem: Expr<W3C.XML.Content> = Machine::Machine.Parser.choice(
+                    elementContent, comment, cdata, pi, text,
                     in: &builder
                 )
 
@@ -224,8 +223,8 @@ extension W3C.XML.Parse {
                     in: &builder
                 )
 
-                let emptyElement: Expr<W3C.XML.Element> = startTag.tryMap(
-                    { start throws(W3C.XML.Parse.Error) -> W3C.XML.Element in
+                let emptyElement: Expr<W3C.XML.Element> = startTag.map(
+                    throwing: { start throws(W3C.XML.Parse.Error) -> W3C.XML.Element in
                         guard start.isEmpty else {
                             throw .expected("/>")
                         }
@@ -239,8 +238,8 @@ extension W3C.XML.Parse {
                     in: &builder
                 )
 
-                let openTag: Expr<StartTagOutput> = startTag.tryMap(
-                    { start throws(W3C.XML.Parse.Error) -> StartTagOutput in
+                let openTag: Expr<StartTagOutput> = startTag.map(
+                    throwing: { start throws(W3C.XML.Parse.Error) -> StartTagOutput in
                         guard !start.isEmpty else {
                             throw .expected(">")
                         }
@@ -257,8 +256,8 @@ extension W3C.XML.Parse {
                         in: &builder
                     )
 
-                let nonEmptyElement: Expr<W3C.XML.Element> = openWithContentEnd.tryMap(
-                    { parts throws(W3C.XML.Parse.Error) -> W3C.XML.Element in
+                let nonEmptyElement: Expr<W3C.XML.Element> = openWithContentEnd.map(
+                    throwing: { parts throws(W3C.XML.Parse.Error) -> W3C.XML.Element in
                         let (start, contentAndEnd) = parts
                         let (contents, endName) = contentAndEnd
 
@@ -281,12 +280,15 @@ extension W3C.XML.Parse {
                     in: &builder
                 )
 
-                return Machine::Machine.Parser.oneOf(
-                    [emptyElement, nonEmptyElement],
+                return Machine::Machine.Parser.choice(
+                    emptyElement, nonEmptyElement,
                     in: &builder
                 )
             }
         )
+        .limited(depth: Cardinal(UInt(clamping: maxDepth))) { _ in
+            W3C.XML.Parse.Error.depthExceeded(limit: maxDepth)
+        }
     }
 
     @usableFromInline
@@ -397,7 +399,7 @@ extension W3C.XML.Parse {
         let failure = TextFailure()
         let parser =
             machineElement(maxDepth: maxDepth, text: failure)
-            as Machine::Machine.Parser.Parser<ArraySlice<Byte>, W3C.XML.Element, W3C.XML.Parse.Error>
+            as Machine::Machine.Parser.Prepared<ArraySlice<Byte>, W3C.XML.Element, W3C.XML.Parse.Error>
         do throws(W3C.XML.Parse.Error) {
             return try parser.parse(&input)
         } catch {

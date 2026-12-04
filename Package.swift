@@ -32,6 +32,7 @@ let package = Package(
             url: "https://github.com/rule-codes/parser-machine",
             branch: "main"
         ),
+        .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/binary",
             branch: "main"
@@ -53,10 +54,8 @@ let package = Package(
                     package: "standard-library-extensions"
                 ),
                 .product(name: "Parser", package: "parser"),
-                .product(
-                    name: "Parser Machine",
-                    package: "parser-machine"
-                ),
+                .product(name: "Machine Parser", package: "parser-machine"),
+                .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Binary", package: "binary"),
                 .product(name: "ASCII", package: "ascii"),
                 .product(name: "Byte", package: "byte"),
