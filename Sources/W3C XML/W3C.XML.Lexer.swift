@@ -22,23 +22,13 @@ extension W3C.XML {
             self.position = W3C.XML.Position.start
             self.state = .content
         }
-
-        public var currentPosition: W3C.XML.Position {
-            position
-        }
     }
 }
 
 extension W3C.XML.Lexer {
 
-    @usableFromInline
-    internal enum State {
-
-        case content
-
-        case inStartTag
-
-        case inEndTag
+    public var currentPosition: W3C.XML.Position {
+        position
     }
 }
 

@@ -1,0 +1,116 @@
+import ASCII
+import Byte
+public import Cursor
+import Machine
+import Machine_Parser
+import Parser
+public import W3C
+
+extension W3C.XML.Parse {
+
+    public struct XMLDeclaration<Input: Cursor.`Protocol`>: Parser::Parsing, Sendable
+    where Input: Sendable, Input.Element == Byte, Input.Failure == Never {
+
+        @inlinable
+        public init() {}
+    }
+}
+
+extension W3C.XML.Parse.XMLDeclaration {
+
+    public typealias Output = W3C.XML.Declaration
+    public typealias Failure = W3C.XML.Parse.Error
+
+    @inlinable
+    public func parse(_ input: inout Input) throws(Failure) -> Output {
+
+        try W3C.XML.Parse.expectLiteral(&input, "<?xml")
+
+        guard let ws = input.xmlPeek(), W3C.XML.isWhitespace(ws) else {
+            throw .expected("whitespace after <?xml")
+        }
+        W3C.XML.Parse.Whitespace<Input>().parse(&input)
+
+        try W3C.XML.Parse.expectLiteral(&input, "version")
+        W3C.XML.Parse.Whitespace<Input>().parse(&input)
+        try W3C.XML.Parse.expectLiteral(&input, "=")
+        W3C.XML.Parse.Whitespace<Input>().parse(&input)
+
+        let versionString = try parseQuotedValue(&input)
+        let version: W3C.XML.Declaration.Version
+        switch versionString {
+        case "1.0": version = .v1_0
+        case "1.1": version = .v1_1
+        default: throw .expected("valid XML version (1.0 or 1.1)")
+        }
+
+        var encoding: String? = nil
+        W3C.XML.Parse.Whitespace<Input>().parse(&input)
+        if matchLiteral(&input, "encoding") {
+            W3C.XML.Parse.Whitespace<Input>().parse(&input)
+            try W3C.XML.Parse.expectLiteral(&input, "=")
+            W3C.XML.Parse.Whitespace<Input>().parse(&input)
+            encoding = try parseQuotedValue(&input)
+        }
+
+        var standalone: Bool? = nil
+        W3C.XML.Parse.Whitespace<Input>().parse(&input)
+        if matchLiteral(&input, "standalone") {
+            W3C.XML.Parse.Whitespace<Input>().parse(&input)
+            try W3C.XML.Parse.expectLiteral(&input, "=")
+            W3C.XML.Parse.Whitespace<Input>().parse(&input)
+            let value = try parseQuotedValue(&input)
+            switch value {
+            case "yes": standalone = true
+            case "no": standalone = false
+            default: throw .expected("'yes' or 'no'")
+            }
+        }
+
+        W3C.XML.Parse.Whitespace<Input>().parse(&input)
+        try W3C.XML.Parse.expectLiteral(&input, "?>")
+
+        return W3C.XML.Declaration(
+            version: version,
+            encoding: encoding,
+            standalone: standalone
+        )
+    }
+
+    @inlinable
+    package func parseQuotedValue(_ input: inout Input) throws(Failure) -> String {
+        guard let quote = input.xmlPeek(),
+            quote == ASCII.Code.quotationMark.byte || quote == ASCII.Code.apostrophe.byte
+        else {
+            throw .expected("\" or '")
+        }
+        _ = input.next()
+
+        var bytes: [Byte] = []
+        while let byte = input.xmlPeek(), byte != quote {
+            bytes.append(try input.xmlTake(expected: "character"))
+        }
+
+        guard input.xmlPeek() == quote else {
+            throw .unexpectedEndOfInput(expected: String(UnicodeScalar(quote.bitPattern)))
+        }
+        _ = input.next()
+
+        return String(decoding: bytes, as: UTF8.self)
+    }
+
+    @inlinable
+    package func matchLiteral(_ input: inout Input, _ string: StaticString) -> Bool {
+        let bytes = string.withUTF8Buffer { unsafe Swift::Array($0) }
+
+        let saved = input.checkpoint
+        for expected in bytes {
+            guard let actual = input.xmlPeek(), actual.underlying == expected else {
+                input.seek(to: saved)
+                return false
+            }
+            _ = input.next()
+        }
+        return true
+    }
+}

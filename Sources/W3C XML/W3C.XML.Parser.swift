@@ -29,10 +29,13 @@ extension W3C.XML {
             self.maxDepth = maxDepth
             self.lookahead = nil
         }
+    }
+}
 
-        public var currentPosition: Position {
-            lexer.currentPosition
-        }
+extension W3C.XML.Parser {
+
+    public var currentPosition: W3C.XML.Position {
+        lexer.currentPosition
     }
 }
 
@@ -349,5 +352,4 @@ extension W3C.XML {
         var parser = Parser(consume input)
         return try parser.parseFragment()
     }
-
 }
