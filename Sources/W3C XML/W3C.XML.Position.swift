@@ -36,7 +36,7 @@ extension W3C.XML.Position {
     )
     @_disfavoredOverload
     @inlinable
-    public init(offset: Int, line: Int, column: Int) {
+    public init(offset: some BinaryInteger, line: some BinaryInteger, column: some BinaryInteger) {
         self.init(offset: Ordinal(UInt(clamping: offset)), line: Cardinal(UInt(clamping: line)), column: Cardinal(UInt(clamping: column)))
     }
 }

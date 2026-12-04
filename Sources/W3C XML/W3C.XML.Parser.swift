@@ -36,7 +36,7 @@ extension W3C.XML.Parser {
     @available(*, deprecated, message: "rewrite: Parser.init($0, maxDepth: Cardinal(UInt(clamping: $1)))")
     @_disfavoredOverload
     @inlinable
-    public init(_ input: consuming Input, maxDepth: Int) {
+    public init(_ input: consuming Input, maxDepth: some BinaryInteger) {
         self.init(input, maxDepth: Cardinal(UInt(clamping: maxDepth)))
     }
 }

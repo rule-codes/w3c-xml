@@ -131,9 +131,9 @@ extension W3C.XML.Element {
     @available(*, deprecated, message: "use subscript(_: Ordinal)")
     @_disfavoredOverload
     @inlinable
-    public subscript(_ index: Int) -> W3C.XML.Element? {
+    public subscript(_ index: some BinaryInteger) -> W3C.XML.Element? {
         guard index >= 0 else { return nil }
-        return self[Ordinal(UInt(index))]
+        return self[Ordinal(UInt(clamping: index))]
     }
 }
 

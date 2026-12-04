@@ -67,8 +67,7 @@ let package = Package(
         .testTarget(
             name: "W3C XML Tests",
             dependencies: [
-                .target(name: "W3C XML"),
-                .product(name: "Ordinal", package: "ordinal"),
+                .target(name: "W3C XML")
             ]
         ),
     ],

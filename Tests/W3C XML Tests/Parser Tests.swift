@@ -1,5 +1,4 @@
 import Byte
-import Ordinal
 import Testing
 
 @testable import W3C_XML
@@ -522,9 +521,9 @@ extension `Parser Tests` {
                     .element(W3C.XML.Element(name: "second")),
                 ]
             )
-            #expect(element[0 as Ordinal]?.name.local == "first")
-            #expect(element[1 as Ordinal]?.name.local == "second")
-            #expect(element[99 as Ordinal] == nil)
+            #expect(element[0]?.name.local == "first")
+            #expect(element[1]?.name.local == "second")
+            #expect(element[99] == nil)
         }
     }
 }

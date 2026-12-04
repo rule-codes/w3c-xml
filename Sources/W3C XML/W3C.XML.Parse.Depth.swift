@@ -27,21 +27,21 @@ extension W3C.XML.Parse.Depth {
     )
     @_disfavoredOverload
     @inlinable
-    public init(value: Int, limit: Int) {
+    public init(value: some BinaryInteger, limit: some BinaryInteger) {
         self.init(value: Cardinal(UInt(clamping: value)), limit: Cardinal(UInt(clamping: limit)))
     }
 
     @available(*, deprecated, message: "rewrite: Depth.init(value: Cardinal(UInt(clamping: $0)))")
     @_disfavoredOverload
     @inlinable
-    public init(value: Int) {
+    public init(value: some BinaryInteger) {
         self.init(value: Cardinal(UInt(clamping: value)))
     }
 
     @available(*, deprecated, message: "rewrite: Depth.init(limit: Cardinal(UInt(clamping: $0)))")
     @_disfavoredOverload
     @inlinable
-    public init(limit: Int) {
+    public init(limit: some BinaryInteger) {
         self.init(limit: Cardinal(UInt(clamping: limit)))
     }
 }

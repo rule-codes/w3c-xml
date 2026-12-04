@@ -27,7 +27,7 @@ extension W3C.XML.Parse.Document {
     @available(*, deprecated, message: "rewrite: Document.init(maxDepth: Cardinal(UInt(clamping: $0)))")
     @_disfavoredOverload
     @inlinable
-    public init(maxDepth: Int) {
+    public init(maxDepth: some BinaryInteger) {
         self.init(maxDepth: Cardinal(UInt(clamping: maxDepth)))
     }
 }
@@ -274,7 +274,7 @@ extension W3C.XML {
 
     @available(*, deprecated, message: "rewrite: parse($0, maxDepth: Cardinal(UInt(clamping: $1)))")
     @_disfavoredOverload
-    public static func parse(_ string: String, maxDepth: Int) throws(Parse.Error) -> Document {
+    public static func parse(_ string: String, maxDepth: some BinaryInteger) throws(Parse.Error) -> Document {
         try parse(string, maxDepth: Cardinal(UInt(clamping: maxDepth)))
     }
 
@@ -286,7 +286,7 @@ extension W3C.XML {
     @_disfavoredOverload
     public static func parse(
         _ string: String,
-        maxDepth: Int,
+        maxDepth: some BinaryInteger,
         entityLimits: Entity.Limits
     ) throws(Parse.Error) -> Document {
         try parse(string, maxDepth: Cardinal(UInt(clamping: maxDepth)), entityLimits: entityLimits)
@@ -294,7 +294,7 @@ extension W3C.XML {
 
     @available(*, deprecated, message: "rewrite: parse($0, maxDepth: Cardinal(UInt(clamping: $1)))")
     @_disfavoredOverload
-    public static func parse<Bytes>(_ bytes: Bytes, maxDepth: Int) throws(Parse.Error) -> Document
+    public static func parse<Bytes>(_ bytes: Bytes, maxDepth: some BinaryInteger) throws(Parse.Error) -> Document
     where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
         try parse(bytes, maxDepth: Cardinal(UInt(clamping: maxDepth)))
     }
@@ -307,7 +307,7 @@ extension W3C.XML {
     @_disfavoredOverload
     public static func parse<Bytes>(
         _ bytes: Bytes,
-        maxDepth: Int,
+        maxDepth: some BinaryInteger,
         entityLimits: Entity.Limits
     ) throws(Parse.Error) -> Document
     where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
@@ -316,7 +316,7 @@ extension W3C.XML {
 
     @available(*, deprecated, message: "rewrite: fragment($0, maxDepth: Cardinal(UInt(clamping: $1)))")
     @_disfavoredOverload
-    public static func fragment(_ string: String, maxDepth: Int) throws(Parse.Error) -> Element {
+    public static func fragment(_ string: String, maxDepth: some BinaryInteger) throws(Parse.Error) -> Element {
         try fragment(string, maxDepth: Cardinal(UInt(clamping: maxDepth)))
     }
 }
