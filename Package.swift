@@ -33,6 +33,7 @@ let package = Package(
             branch: "main"
         ),
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ordinal", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/binary",
             branch: "main"
@@ -56,6 +57,7 @@ let package = Package(
                 .product(name: "Parser", package: "parser"),
                 .product(name: "Machine Parser", package: "parser-machine"),
                 .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "Ordinal", package: "ordinal"),
                 .product(name: "Binary", package: "binary"),
                 .product(name: "ASCII", package: "ascii"),
                 .product(name: "Byte", package: "byte"),
@@ -65,7 +67,8 @@ let package = Package(
         .testTarget(
             name: "W3C XML Tests",
             dependencies: [
-                .target(name: "W3C XML")
+                .target(name: "W3C XML"),
+                .product(name: "Ordinal", package: "ordinal"),
             ]
         ),
     ],

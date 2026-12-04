@@ -1,3 +1,4 @@
+public import Ordinal
 public import W3C
 
 extension W3C.XML {
@@ -119,11 +120,20 @@ extension W3C.XML.Element {
         child(name)
     }
 
+    /// The child element at `index`, counted from 0 among the child elements, or `nil` if there is none.
+    @inlinable
+    public subscript(_ index: Ordinal) -> W3C.XML.Element? {
+        let children = self.children
+        guard let position = Int(exactly: index), position < children.count else { return nil }
+        return children[position]
+    }
+
+    @available(*, deprecated, message: "use subscript(_: Ordinal)")
+    @_disfavoredOverload
     @inlinable
     public subscript(_ index: Int) -> W3C.XML.Element? {
-        let children = self.children
-        guard index >= 0 && index < children.count else { return nil }
-        return children[index]
+        guard index >= 0 else { return nil }
+        return self[Ordinal(UInt(index))]
     }
 }
 

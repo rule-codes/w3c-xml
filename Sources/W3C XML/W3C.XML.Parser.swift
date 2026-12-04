@@ -1,4 +1,5 @@
 import Byte
+public import Cardinal
 public import Cursor
 import Parser
 public import W3C
@@ -21,12 +22,22 @@ extension W3C.XML {
         internal var lookahead: Token?
 
         @inlinable
-        public init(_ input: consuming Input, maxDepth: Int = 512) {
+        public init(_ input: consuming Input, maxDepth: Cardinal = 512) {
             self.lexer = Lexer(input)
             self.depth = 0
-            self.maxDepth = maxDepth
+            self.maxDepth = Int(clamping: maxDepth)
             self.lookahead = nil
         }
+    }
+}
+
+extension W3C.XML.Parser {
+
+    @available(*, deprecated, message: "rewrite: Parser.init($0, maxDepth: Cardinal(UInt(clamping: $1)))")
+    @_disfavoredOverload
+    @inlinable
+    public init(_ input: consuming Input, maxDepth: Int) {
+        self.init(input, maxDepth: Cardinal(UInt(clamping: maxDepth)))
     }
 }
 

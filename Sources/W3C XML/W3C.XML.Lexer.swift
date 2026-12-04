@@ -1,4 +1,6 @@
+import Cardinal
 public import Cursor
+import Ordinal
 import Parser
 public import W3C
 
@@ -59,7 +61,7 @@ extension W3C.XML.Lexer {
     @inlinable
     package mutating func lexContent() throws(Error) -> W3C.XML.Token? {
         if position == W3C.XML.Position.start, input.xmlSkipByteOrderMark() {
-            position = W3C.XML.Position(offset: 3, line: 1, column: 1)
+            position = W3C.XML.Position(offset: Ordinal(3 as UInt), line: .one, column: .one)
         }
         guard let byte = input.xmlPeek() else {
             return nil
@@ -163,9 +165,9 @@ extension W3C.XML.Lexer {
         }
         _ = input.next()
         position = W3C.XML.Position(
-            offset: position.offset + 1,
-            line: position.line,
-            column: position.column + 1
+            offset: Ordinal(UInt(position.offset + 1)),
+            line: Cardinal(UInt(position.line)),
+            column: Cardinal(UInt(position.column + 1))
         )
 
         var value = ""
@@ -681,9 +683,9 @@ extension W3C.XML.Lexer {
         guard let byte = input.next() else { return }
         let isNewline = byte == ASCII.Code.lf.byte
         position = W3C.XML.Position(
-            offset: position.offset + 1,
-            line: isNewline ? position.line + 1 : position.line,
-            column: isNewline ? 1 : position.column + 1
+            offset: Ordinal(UInt(position.offset + 1)),
+            line: Cardinal(UInt(isNewline ? position.line + 1 : position.line)),
+            column: isNewline ? 1 : Cardinal(UInt(position.column + 1))
         )
     }
 

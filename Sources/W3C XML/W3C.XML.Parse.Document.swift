@@ -1,5 +1,6 @@
 import ASCII
 import Byte
+public import Cardinal
 public import Cursor
 import Machine
 import Machine_Parser
@@ -12,12 +13,22 @@ extension W3C.XML.Parse {
     where Input: Sendable, Input.Element == Byte, Input.Failure == Never {
 
         @usableFromInline
-        let maxDepth: Int
+        let maxDepth: Cardinal
 
         @inlinable
-        public init(maxDepth: Int = 512) {
+        public init(maxDepth: Cardinal = 512) {
             self.maxDepth = maxDepth
         }
+    }
+}
+
+extension W3C.XML.Parse.Document {
+
+    @available(*, deprecated, message: "rewrite: Document.init(maxDepth: Cardinal(UInt(clamping: $0)))")
+    @_disfavoredOverload
+    @inlinable
+    public init(maxDepth: Int) {
+        self.init(maxDepth: Cardinal(UInt(clamping: maxDepth)))
     }
 }
 
@@ -144,23 +155,23 @@ extension W3C.XML {
     /// its internal DTD subset within `entityLimits`. External entities are never resolved.
     public static func parse(
         _ string: String,
-        maxDepth: Int = 10000,
+        maxDepth: Cardinal = 10000,
         entityLimits: Entity.Limits = Entity.Limits()
     ) throws(Parse.Error) -> Document {
         var input = [Byte](utf8: String(string))[...]
-        return try parseDocument(&input, maxDepth: maxDepth, entityLimits: entityLimits)
+        return try parseDocument(&input, maxDepth: Int(clamping: maxDepth), entityLimits: entityLimits)
     }
 
     /// Parses a document, including the replacement text of general entities declared in
     /// its internal DTD subset within `entityLimits`. External entities are never resolved.
     public static func parse<Bytes>(
         _ bytes: Bytes,
-        maxDepth: Int = 10000,
+        maxDepth: Cardinal = 10000,
         entityLimits: Entity.Limits = Entity.Limits()
     ) throws(Parse.Error) -> Document
     where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
         var input = [Byte](bitPatterns: bytes)[...]
-        return try parseDocument(&input, maxDepth: maxDepth, entityLimits: entityLimits)
+        return try parseDocument(&input, maxDepth: Int(clamping: maxDepth), entityLimits: entityLimits)
     }
 
     static func parseDocument(
@@ -250,11 +261,62 @@ extension W3C.XML {
 
     public static func fragment(
         _ string: String,
-        maxDepth: Int = 10000
+        maxDepth: Cardinal = 10000
     ) throws(Parse.Error) -> Element {
         var input = [Byte](utf8: String(string))[...]
         Parse.Whitespace<ArraySlice<Byte>>().parse(&input)
 
-        return try Parse.element(&input, maxDepth: maxDepth)
+        return try Parse.element(&input, maxDepth: Int(clamping: maxDepth))
+    }
+}
+
+extension W3C.XML {
+
+    @available(*, deprecated, message: "rewrite: parse($0, maxDepth: Cardinal(UInt(clamping: $1)))")
+    @_disfavoredOverload
+    public static func parse(_ string: String, maxDepth: Int) throws(Parse.Error) -> Document {
+        try parse(string, maxDepth: Cardinal(UInt(clamping: maxDepth)))
+    }
+
+    @available(
+        *,
+        deprecated,
+        message: "rewrite: parse($0, maxDepth: Cardinal(UInt(clamping: $1)), entityLimits: $2)"
+    )
+    @_disfavoredOverload
+    public static func parse(
+        _ string: String,
+        maxDepth: Int,
+        entityLimits: Entity.Limits
+    ) throws(Parse.Error) -> Document {
+        try parse(string, maxDepth: Cardinal(UInt(clamping: maxDepth)), entityLimits: entityLimits)
+    }
+
+    @available(*, deprecated, message: "rewrite: parse($0, maxDepth: Cardinal(UInt(clamping: $1)))")
+    @_disfavoredOverload
+    public static func parse<Bytes>(_ bytes: Bytes, maxDepth: Int) throws(Parse.Error) -> Document
+    where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
+        try parse(bytes, maxDepth: Cardinal(UInt(clamping: maxDepth)))
+    }
+
+    @available(
+        *,
+        deprecated,
+        message: "rewrite: parse($0, maxDepth: Cardinal(UInt(clamping: $1)), entityLimits: $2)"
+    )
+    @_disfavoredOverload
+    public static func parse<Bytes>(
+        _ bytes: Bytes,
+        maxDepth: Int,
+        entityLimits: Entity.Limits
+    ) throws(Parse.Error) -> Document
+    where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
+        try parse(bytes, maxDepth: Cardinal(UInt(clamping: maxDepth)), entityLimits: entityLimits)
+    }
+
+    @available(*, deprecated, message: "rewrite: fragment($0, maxDepth: Cardinal(UInt(clamping: $1)))")
+    @_disfavoredOverload
+    public static func fragment(_ string: String, maxDepth: Int) throws(Parse.Error) -> Element {
+        try fragment(string, maxDepth: Cardinal(UInt(clamping: maxDepth)))
     }
 }
