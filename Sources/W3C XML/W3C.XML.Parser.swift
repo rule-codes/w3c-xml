@@ -1,7 +1,7 @@
 public import Buffer_Linear
 import Byte
 public import Cursor
-import Buffer_Shared
+import Buffer_Sharing
 import Parser
 public import W3C
 
