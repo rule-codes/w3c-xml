@@ -13,22 +13,28 @@ extension W3C.XML.Parse {
     where Input: Sendable, Input.Element == Byte, Input.Failure == Never {
 
         @usableFromInline
-        let maxDepth: Cardinal
+        let depth: Cardinal
 
         @inlinable
-        public init(maxDepth: Cardinal = 512) {
-            self.maxDepth = maxDepth
+        public init(depth: Cardinal = 512) {
+            self.depth = depth
         }
     }
 }
 
 extension W3C.XML.Parse.Document {
 
-    @available(*, deprecated, message: "rewrite: Document.init(maxDepth: Cardinal(UInt(clamping: $0)))")
+    @available(*, deprecated, renamed: "init(depth:)")
+    @inlinable
+    public init(maxDepth: Cardinal) {
+        self.init(depth: maxDepth)
+    }
+
+    @available(*, deprecated, message: "rewrite: Document.init(depth: Cardinal(UInt(clamping: $0)))")
     @_disfavoredOverload
     @inlinable
     public init(maxDepth: some BinaryInteger) {
-        self.init(maxDepth: Cardinal(UInt(clamping: maxDepth)))
+        self.init(depth: Cardinal(UInt(clamping: maxDepth)))
     }
 }
 
@@ -103,7 +109,7 @@ extension W3C.XML.Parse.Document {
                     if root != nil {
                         throw .multipleRootElements
                     }
-                    root = try W3C.XML.Parse.Element<Input>(depth: W3C.XML.Parse.Depth(limit: maxDepth)).parse(&input)
+                    root = try W3C.XML.Parse.Element<Input>(depth: W3C.XML.Parse.Depth(limit: depth)).parse(&input)
                 }
             } else if W3C.XML.isWhitespace(byte) {
                 W3C.XML.Parse.Whitespace<Input>().parse(&input)
@@ -155,28 +161,28 @@ extension W3C.XML {
     /// its internal DTD subset within `entityLimits`. External entities are never resolved.
     public static func parse(
         _ string: String,
-        maxDepth: Cardinal = 10000,
+        depth: Cardinal = 10000,
         entityLimits: Entity.Limits = Entity.Limits()
     ) throws(Parse.Error) -> Document {
         var input = [Byte](utf8: String(string))[...]
-        return try parseDocument(&input, maxDepth: Int(clamping: maxDepth), entityLimits: entityLimits)
+        return try parseDocument(&input, depth: Int(clamping: depth), entityLimits: entityLimits)
     }
 
     /// Parses a document, including the replacement text of general entities declared in
     /// its internal DTD subset within `entityLimits`. External entities are never resolved.
     public static func parse<Bytes>(
         _ bytes: Bytes,
-        maxDepth: Cardinal = 10000,
+        depth: Cardinal = 10000,
         entityLimits: Entity.Limits = Entity.Limits()
     ) throws(Parse.Error) -> Document
     where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
         var input = [Byte](bitPatterns: bytes)[...]
-        return try parseDocument(&input, maxDepth: Int(clamping: maxDepth), entityLimits: entityLimits)
+        return try parseDocument(&input, depth: Int(clamping: depth), entityLimits: entityLimits)
     }
 
     static func parseDocument(
         _ input: inout ArraySlice<Byte>,
-        maxDepth: Int,
+        depth: Int,
         entityLimits: Entity.Limits
     ) throws(Parse.Error) -> Document {
         _ = input.xmlSkipByteOrderMark()
@@ -221,14 +227,14 @@ extension W3C.XML {
                 var expansion = Entity.Expansion(
                     declarations: declarations,
                     limits: entityLimits,
-                    maxDepth: maxDepth
+                    depth: depth
                 )
                 let expanded = try expansion.markup(input.map(\.bitPattern))
                 input = expanded.map(Byte.init(bitPattern:))[...]
             }
         }
 
-        let root = try Parse.element(&input, maxDepth: maxDepth)
+        let root = try Parse.element(&input, depth: depth)
 
         var epilogue: [Content] = []
         while true {
@@ -261,27 +267,27 @@ extension W3C.XML {
 
     public static func fragment(
         _ string: String,
-        maxDepth: Cardinal = 10000
+        depth: Cardinal = 10000
     ) throws(Parse.Error) -> Element {
         var input = [Byte](utf8: String(string))[...]
         Parse.Whitespace<ArraySlice<Byte>>().parse(&input)
 
-        return try Parse.element(&input, maxDepth: Int(clamping: maxDepth))
+        return try Parse.element(&input, depth: Int(clamping: depth))
     }
 }
 
 extension W3C.XML {
 
-    @available(*, deprecated, message: "rewrite: parse($0, maxDepth: Cardinal(UInt(clamping: $1)))")
+    @available(*, deprecated, message: "rewrite: parse($0, depth: Cardinal(UInt(clamping: $1)))")
     @_disfavoredOverload
     public static func parse(_ string: String, maxDepth: some BinaryInteger) throws(Parse.Error) -> Document {
-        try parse(string, maxDepth: Cardinal(UInt(clamping: maxDepth)))
+        try parse(string, depth: Cardinal(UInt(clamping: maxDepth)))
     }
 
     @available(
         *,
         deprecated,
-        message: "rewrite: parse($0, maxDepth: Cardinal(UInt(clamping: $1)), entityLimits: $2)"
+        message: "rewrite: parse($0, depth: Cardinal(UInt(clamping: $1)), entityLimits: $2)"
     )
     @_disfavoredOverload
     public static func parse(
@@ -289,20 +295,20 @@ extension W3C.XML {
         maxDepth: some BinaryInteger,
         entityLimits: Entity.Limits
     ) throws(Parse.Error) -> Document {
-        try parse(string, maxDepth: Cardinal(UInt(clamping: maxDepth)), entityLimits: entityLimits)
+        try parse(string, depth: Cardinal(UInt(clamping: maxDepth)), entityLimits: entityLimits)
     }
 
-    @available(*, deprecated, message: "rewrite: parse($0, maxDepth: Cardinal(UInt(clamping: $1)))")
+    @available(*, deprecated, message: "rewrite: parse($0, depth: Cardinal(UInt(clamping: $1)))")
     @_disfavoredOverload
     public static func parse<Bytes>(_ bytes: Bytes, maxDepth: some BinaryInteger) throws(Parse.Error) -> Document
     where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
-        try parse(bytes, maxDepth: Cardinal(UInt(clamping: maxDepth)))
+        try parse(bytes, depth: Cardinal(UInt(clamping: maxDepth)))
     }
 
     @available(
         *,
         deprecated,
-        message: "rewrite: parse($0, maxDepth: Cardinal(UInt(clamping: $1)), entityLimits: $2)"
+        message: "rewrite: parse($0, depth: Cardinal(UInt(clamping: $1)), entityLimits: $2)"
     )
     @_disfavoredOverload
     public static func parse<Bytes>(
@@ -311,12 +317,36 @@ extension W3C.XML {
         entityLimits: Entity.Limits
     ) throws(Parse.Error) -> Document
     where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
-        try parse(bytes, maxDepth: Cardinal(UInt(clamping: maxDepth)), entityLimits: entityLimits)
+        try parse(bytes, depth: Cardinal(UInt(clamping: maxDepth)), entityLimits: entityLimits)
     }
 
-    @available(*, deprecated, message: "rewrite: fragment($0, maxDepth: Cardinal(UInt(clamping: $1)))")
+    @available(*, deprecated, message: "rewrite: fragment($0, depth: Cardinal(UInt(clamping: $1)))")
     @_disfavoredOverload
     public static func fragment(_ string: String, maxDepth: some BinaryInteger) throws(Parse.Error) -> Element {
-        try fragment(string, maxDepth: Cardinal(UInt(clamping: maxDepth)))
+        try fragment(string, depth: Cardinal(UInt(clamping: maxDepth)))
+    }
+
+    @available(*, deprecated, renamed: "parse(_:depth:entityLimits:)")
+    public static func parse(
+        _ string: String,
+        maxDepth: Cardinal,
+        entityLimits: Entity.Limits = Entity.Limits()
+    ) throws(Parse.Error) -> Document {
+        try parse(string, depth: maxDepth, entityLimits: entityLimits)
+    }
+
+    @available(*, deprecated, renamed: "parse(_:depth:entityLimits:)")
+    public static func parse<Bytes>(
+        _ bytes: Bytes,
+        maxDepth: Cardinal,
+        entityLimits: Entity.Limits = Entity.Limits()
+    ) throws(Parse.Error) -> Document
+    where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
+        try parse(bytes, depth: maxDepth, entityLimits: entityLimits)
+    }
+
+    @available(*, deprecated, renamed: "fragment(_:depth:)")
+    public static func fragment(_ string: String, maxDepth: Cardinal) throws(Parse.Error) -> Element {
+        try fragment(string, depth: maxDepth)
     }
 }

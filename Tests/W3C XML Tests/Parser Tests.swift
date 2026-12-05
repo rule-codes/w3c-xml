@@ -652,7 +652,7 @@ extension `Parser Tests` {
             }
 
             #expect(throws: W3C.XML.Parse.Error.self) {
-                _ = try W3C.XML.parse(xml, maxDepth: 500)
+                _ = try W3C.XML.parse(xml, depth: 500)
             }
         }
 
@@ -668,7 +668,7 @@ extension `Parser Tests` {
                 xml += "</a>"
             }
 
-            let doc = try W3C.XML.parse(xml, maxDepth: 10000)
+            let doc = try W3C.XML.parse(xml, depth: 10000)
             #expect(doc.root.name.local == "a")
         }
     }

@@ -8,7 +8,7 @@ public import W3C
 extension W3C.XML.Parse {
 
     static func machineElement<Input: Cursor.`Protocol`>(
-        maxDepth: Int = 10000,
+        depth: Int = 10000,
         text failure: TextFailure
     ) -> Machine::Machine.Parser.Prepared<Input, W3C.XML.Element, W3C.XML.Parse.Error>
     where Input: Sendable, Input.Element == Byte, Input.Failure == Never {
@@ -142,8 +142,8 @@ extension W3C.XML.Parse {
                 )
             }
         )
-        .limited(depth: Cardinal(UInt(clamping: maxDepth))) { _ in
-            W3C.XML.Parse.Error.depthExceeded(limit: maxDepth)
+        .limited(depth: Cardinal(UInt(clamping: depth))) { _ in
+            W3C.XML.Parse.Error.depthExceeded(limit: depth)
         }
     }
 
@@ -167,11 +167,11 @@ extension W3C.XML.Parse {
     /// Parses one element with the machine, reporting malformed text content by its own error.
     static func element(
         _ input: inout ArraySlice<Byte>,
-        maxDepth: Int
+        depth: Int
     ) throws(W3C.XML.Parse.Error) -> W3C.XML.Element {
         let failure = TextFailure()
         let parser =
-            machineElement(maxDepth: maxDepth, text: failure)
+            machineElement(depth: depth, text: failure)
             as Machine::Machine.Parser.Prepared<ArraySlice<Byte>, W3C.XML.Element, W3C.XML.Parse.Error>
         do throws(W3C.XML.Parse.Error) {
             return try parser.parse(&input)

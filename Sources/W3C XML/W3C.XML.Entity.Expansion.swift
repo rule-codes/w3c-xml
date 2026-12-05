@@ -21,16 +21,16 @@ extension W3C.XML.Entity {
 
         let limits: Limits
 
-        let maxDepth: Int
+        let depth: Int
 
         var expandedBytes = 0
 
         var validated: Swift::Set<String> = []
 
-        init(declarations: Declarations, limits: Limits, maxDepth: Int) {
+        init(declarations: Declarations, limits: Limits, depth: Int) {
             self.declarations = declarations
             self.limits = limits
-            self.maxDepth = maxDepth
+            self.depth = depth
         }
     }
 }
@@ -187,7 +187,7 @@ extension W3C.XML.Entity.Expansion {
         wrapped.append(contentsOf: [Byte](utf8: "</x>"))
         var input = wrapped[...]
 
-        _ = try W3C.XML.Parse.element(&input, maxDepth: maxDepth)
+        _ = try W3C.XML.Parse.element(&input, depth: depth)
         guard input.xmlPeek() == nil else {
             throw .expected("well-formed replacement text for entity \(name)")
         }

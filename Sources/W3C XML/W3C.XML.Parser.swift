@@ -16,16 +16,16 @@ extension W3C.XML {
         internal var depth: Int
 
         @usableFromInline
-        internal let maxDepth: Int
+        internal let limit: Int
 
         @usableFromInline
         internal var lookahead: Token?
 
         @inlinable
-        public init(_ input: consuming Input, maxDepth: Cardinal = 512) {
+        public init(_ input: consuming Input, depth: Cardinal = 512) {
             self.lexer = Lexer(input)
             self.depth = 0
-            self.maxDepth = Int(clamping: maxDepth)
+            self.limit = Int(clamping: depth)
             self.lookahead = nil
         }
     }
@@ -33,11 +33,17 @@ extension W3C.XML {
 
 extension W3C.XML.Parser {
 
-    @available(*, deprecated, message: "rewrite: Parser.init($0, maxDepth: Cardinal(UInt(clamping: $1)))")
+    @available(*, deprecated, renamed: "init(_:depth:)")
+    @inlinable
+    public init(_ input: consuming Input, maxDepth: Cardinal) {
+        self.init(input, depth: maxDepth)
+    }
+
+    @available(*, deprecated, message: "rewrite: Parser.init($0, depth: Cardinal(UInt(clamping: $1)))")
     @_disfavoredOverload
     @inlinable
     public init(_ input: consuming Input, maxDepth: some BinaryInteger) {
-        self.init(input, maxDepth: Cardinal(UInt(clamping: maxDepth)))
+        self.init(input, depth: Cardinal(UInt(clamping: maxDepth)))
     }
 }
 
@@ -177,8 +183,8 @@ extension W3C.XML.Parser {
     package mutating func parseElement() throws(Error) -> W3C.XML.Element {
 
         depth += 1
-        if depth > maxDepth {
-            throw .depthExceeded(limit: maxDepth, at: lexer.currentPosition)
+        if depth > limit {
+            throw .depthExceeded(limit: limit, at: lexer.currentPosition)
         }
         defer { depth -= 1 }
 
