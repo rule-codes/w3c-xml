@@ -1,7 +1,6 @@
-public import Buffer_Linear
 import Byte
+public import Cardinal
 public import Cursor
-import Buffer_Sharing
 import Parser
 public import W3C
 
@@ -23,16 +22,29 @@ extension W3C.XML {
         internal var lookahead: Token?
 
         @inlinable
-        public init(_ input: consuming Input, maxDepth: Int = 512) {
+        public init(_ input: consuming Input, maxDepth: Cardinal = 512) {
             self.lexer = Lexer(input)
             self.depth = 0
-            self.maxDepth = maxDepth
+            self.maxDepth = Int(clamping: maxDepth)
             self.lookahead = nil
         }
+    }
+}
 
-        public var currentPosition: Position {
-            lexer.currentPosition
-        }
+extension W3C.XML.Parser {
+
+    @available(*, deprecated, message: "rewrite: Parser.init($0, maxDepth: Cardinal(UInt(clamping: $1)))")
+    @_disfavoredOverload
+    @inlinable
+    public init(_ input: consuming Input, maxDepth: some BinaryInteger) {
+        self.init(input, maxDepth: Cardinal(UInt(clamping: maxDepth)))
+    }
+}
+
+extension W3C.XML.Parser {
+
+    public var currentPosition: W3C.XML.Position {
+        lexer.currentPosition
     }
 }
 
@@ -349,5 +361,4 @@ extension W3C.XML {
         var parser = Parser(consume input)
         return try parser.parseFragment()
     }
-
 }

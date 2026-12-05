@@ -23,16 +23,6 @@ extension W3C.XML {
     }
 }
 
-extension W3C.XML.Declaration {
-
-    public enum Version: String, Sendable, Hashable {
-
-        case v1_0 = "1.0"
-
-        case v1_1 = "1.1"
-    }
-}
-
 extension W3C.XML.Declaration: CustomStringConvertible {
     public var description: String {
         var result = "<?xml version=\"\(version.rawValue)\""

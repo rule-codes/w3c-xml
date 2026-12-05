@@ -1,8 +1,8 @@
 import Byte
 import Cursor
 import Machine
-import Parser
 import Machine_Parser
+import Parser
 import W3C
 
 extension W3C.XML.Entity {
