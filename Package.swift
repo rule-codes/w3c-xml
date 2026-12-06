@@ -55,7 +55,7 @@ let package = Package(
                     package: "standard-library-extensions"
                 ),
                 .product(name: "Parser", package: "parser"),
-                .product(name: "Machine Parser", package: "parser-machine"),
+                .product(name: "Parser Machine", package: "parser-machine"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Ordinal", package: "ordinal"),
                 .product(name: "Binary", package: "binary"),

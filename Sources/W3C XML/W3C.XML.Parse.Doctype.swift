@@ -2,7 +2,7 @@ import ASCII
 import Byte
 public import Cursor
 import Machine
-import Machine_Parser
+import Parser_Machine
 import Parser
 public import W3C
 

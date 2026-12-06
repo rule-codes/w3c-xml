@@ -1,7 +1,7 @@
 import Cardinal
 import Cursor
 import Machine
-import Machine_Parser
+import Parser_Machine
 import Parser
 public import W3C
 
@@ -10,41 +10,41 @@ extension W3C.XML.Parse {
     static func machineElement<Input: Cursor.`Protocol`>(
         depth: Int = 10000,
         text failure: TextFailure
-    ) -> Machine::Machine.Parser.Prepared<Input, W3C.XML.Element, W3C.XML.Parse.Error>
+    ) -> Parser.Machine.Prepared<Input, W3C.XML.Element, W3C.XML.Parse.Error>
     where Input: Sendable, Input.Element == Byte, Input.Failure == Never {
-        typealias Expr<T> = Machine::Machine.Parser.Expression<
+        typealias Expr<T> = Parser.Machine.Expression<
             Input, W3C.XML.Parse.Error, T
         >
-        typealias Ref<T> = Machine::Machine.Parser.Reference<Input, W3C.XML.Parse.Error, T>
+        typealias Ref<T> = Parser.Machine.Reference<Input, W3C.XML.Parse.Error, T>
 
-        return Machine::Machine.Parser.recursive(
+        return Parser.Machine.recursive(
             {
                 (
-                    builder: inout Machine::Machine.Parser.Builder<Input, W3C.XML.Parse.Error>,
+                    builder: inout Parser.Machine.Builder<Input, W3C.XML.Parse.Error>,
                     elementRef: Ref<W3C.XML.Element>
                 ) -> Expr<W3C.XML.Element> in
 
-                let startTag: Expr<StartTagOutput> = Machine::Machine.Parser.leaf(
+                let startTag: Expr<StartTagOutput> = Parser.Machine.leaf(
                     Start<Input>(),
                     in: &builder
                 )
 
-                let comment: Expr<W3C.XML.Content> = Machine::Machine.Parser.leaf(
+                let comment: Expr<W3C.XML.Content> = Parser.Machine.leaf(
                     Comment<Input>(),
                     in: &builder
                 ).map({ W3C.XML.Content.comment($0) }, in: &builder)
 
-                let cdata: Expr<W3C.XML.Content> = Machine::Machine.Parser.leaf(
+                let cdata: Expr<W3C.XML.Content> = Parser.Machine.leaf(
                     CDATASection<Input>(),
                     in: &builder
                 ).map({ W3C.XML.Content.cdata($0) }, in: &builder)
 
-                let pi: Expr<W3C.XML.Content> = Machine::Machine.Parser.leaf(
+                let pi: Expr<W3C.XML.Content> = Parser.Machine.leaf(
                     ProcessingInstruction<Input>(),
                     in: &builder
                 ).map({ W3C.XML.Content.instruction($0) }, in: &builder)
 
-                let text: Expr<W3C.XML.Content> = Machine::Machine.Parser.leaf(
+                let text: Expr<W3C.XML.Content> = Parser.Machine.leaf(
                     RecordedTextContent<Input>(failure: failure),
                     in: &builder
                 ).map({ W3C.XML.Content.text($0) }, in: &builder)
@@ -52,7 +52,7 @@ extension W3C.XML.Parse {
                 let elementContent: Expr<W3C.XML.Content> = elementRef.expression(in: &builder)
                     .map({ W3C.XML.Content.element($0) }, in: &builder)
 
-                let contentItem: Expr<W3C.XML.Content> = Machine::Machine.Parser.choice(
+                let contentItem: Expr<W3C.XML.Content> = Parser.Machine.choice(
                     elementContent,
                     comment,
                     cdata,
@@ -61,17 +61,17 @@ extension W3C.XML.Parse {
                     in: &builder
                 )
 
-                let content: Expr<[W3C.XML.Content]> = Machine::Machine.Parser.many(
+                let content: Expr<[W3C.XML.Content]> = Parser.Machine.many(
                     contentItem,
                     in: &builder
                 )
 
-                let endTagAny: Expr<W3C.XML.Name> = Machine::Machine.Parser.leaf(
+                let endTagAny: Expr<W3C.XML.Name> = Parser.Machine.leaf(
                     End<Input>(),
                     in: &builder
                 )
 
-                let contentAndEndTag: Expr<([W3C.XML.Content], W3C.XML.Name)> = Machine::Machine.Parser.sequence(
+                let contentAndEndTag: Expr<([W3C.XML.Content], W3C.XML.Name)> = Parser.Machine.sequence(
                     content,
                     endTagAny,
                     combine: { ($0, $1) },
@@ -104,7 +104,7 @@ extension W3C.XML.Parse {
                 )
 
                 let openWithContentEnd: Expr<(StartTagOutput, ([W3C.XML.Content], W3C.XML.Name))> =
-                    Machine::Machine.Parser.sequence(
+                    Parser.Machine.sequence(
                         openTag,
                         contentAndEndTag,
                         combine: { ($0, $1) },
@@ -135,7 +135,7 @@ extension W3C.XML.Parse {
                     in: &builder
                 )
 
-                return Machine::Machine.Parser.choice(
+                return Parser.Machine.choice(
                     emptyElement,
                     nonEmptyElement,
                     in: &builder
@@ -172,7 +172,7 @@ extension W3C.XML.Parse {
         let failure = TextFailure()
         let parser =
             machineElement(depth: depth, text: failure)
-            as Machine::Machine.Parser.Prepared<ArraySlice<Byte>, W3C.XML.Element, W3C.XML.Parse.Error>
+            as Parser.Machine.Prepared<ArraySlice<Byte>, W3C.XML.Element, W3C.XML.Parse.Error>
         do throws(W3C.XML.Parse.Error) {
             return try parser.parse(&input)
         } catch {

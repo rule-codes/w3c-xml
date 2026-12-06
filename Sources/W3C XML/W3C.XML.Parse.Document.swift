@@ -3,7 +3,7 @@ import Byte
 public import Cardinal
 public import Cursor
 import Machine
-import Machine_Parser
+import Parser_Machine
 import Parser
 public import W3C
 
