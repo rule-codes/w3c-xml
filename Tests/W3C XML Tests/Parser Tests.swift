@@ -134,7 +134,7 @@ extension `Parser Tests` {
         func `Truncated inputs report a typed parse error without terminating`() {
 
             let document = #"<root id="value"><child>text</child></root>"#
-            (0..<document.count).forEach { length in
+            for length in 0..<document.count {
                 let truncated = String(document.prefix(length))
                 #expect(throws: W3C.XML.Parse.Error.self, "input: \(truncated)") {
                     _ = try W3C.XML.parse(truncated)
@@ -600,11 +600,11 @@ extension `Parser Tests` {
         @Test
         func `Parse 1000-level deep nesting without stack overflow`() throws {
             var xml = ""
-            (0..<1000).forEach { i in
+            for i in 0..<1000 {
                 xml += "<level\(i)>"
             }
             xml += "deep"
-            (0..<1000).reversed().forEach { i in
+            for i in (0..<1000).reversed() {
                 xml += "</level\(i)>"
             }
 
@@ -612,7 +612,7 @@ extension `Parser Tests` {
             #expect(doc.root.name.local == "level0")
 
             var current: W3C.XML.Element? = doc.root
-            (1..<1000).forEach { i in
+            for i in 1..<1000 {
                 current = current?.child("level\(i)")
                 #expect(current != nil, "Missing level\(i)")
             }
@@ -622,11 +622,11 @@ extension `Parser Tests` {
         @Test
         func `Parse 500-level deep nesting with attributes`() throws {
             var xml = ""
-            (0..<500).forEach { i in
+            for i in 0..<500 {
                 xml += #"<level\#(i) id="\#(i)">"#
             }
             xml += "bottom"
-            (0..<500).reversed().forEach { i in
+            for i in (0..<500).reversed() {
                 xml += "</level\(i)>"
             }
 
@@ -634,7 +634,7 @@ extension `Parser Tests` {
             #expect(doc.root.attribute("id") == "0")
 
             var current: W3C.XML.Element? = doc.root
-            (1..<500).forEach { i in
+            for i in 1..<500 {
                 current = current?.child("level\(i)")
                 #expect(current?.attribute("id") == "\(i)")
             }
@@ -643,11 +643,11 @@ extension `Parser Tests` {
         @Test
         func `Depth limit is enforced`() {
             var xml = ""
-            (0..<600).forEach { i in
+            for i in 0..<600 {
                 xml += "<a\(i)>"
             }
             xml += "x"
-            (0..<600).reversed().forEach { i in
+            for i in (0..<600).reversed() {
                 xml += "</a\(i)>"
             }
 
