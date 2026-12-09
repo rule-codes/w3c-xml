@@ -1,6 +1,6 @@
 # w3c-xml
 
-Use this package when you need to read an XML document into a tree of elements, or write such a tree back out as UTF-8 bytes. Start from `W3C_XML.parse(_:maxDepth:)`, which returns a `W3C_XML.Document`, and write with `W3C_XML.Document.encode` or `W3C_XML.Element.encode(options:)`. For dynamic-member navigation, mapping Swift values and async streaming on top of this model, use swift-xml.
+Use this package when you need to read an XML document into a tree of elements, or write such a tree back out as UTF-8 bytes. Start from `W3C_XML.parse(_:maxDepth:)`, which returns a `W3C_XML.Document`, and write with `W3C_XML.Document.encode` or `W3C_XML.Element.encode(options:)`. For dynamic-member navigation, mapping Swift values and async streaming on top of this model, use xml.
 
 ## Laws
 
