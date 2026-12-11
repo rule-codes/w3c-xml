@@ -164,7 +164,6 @@ extension W3C.XML.Parse {
 
 extension W3C.XML.Parse {
 
-    /// Parses one element with the machine, reporting malformed text content by its own error.
     static func element(
         _ input: inout ArraySlice<Byte>,
         depth: Int

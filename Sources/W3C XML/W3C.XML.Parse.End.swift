@@ -7,7 +7,6 @@ public import W3C
 
 extension W3C.XML.Parse {
 
-    /// Parses an end tag, whatever its name, and returns the name.
     @usableFromInline
     struct End<Input: Cursor.`Protocol`>: Parser::Parsing, Sendable
     where Input: Sendable, Input.Element == Byte, Input.Failure == Never {

@@ -2,13 +2,6 @@ import W3C
 
 extension W3C.XML.Entity {
 
-    /// The general entities declared in an internal DTD subset (XML 1.0 §4.2).
-    ///
-    /// Internal entities map to their replacement text: character references in the
-    /// literal are expanded and general entity references are kept for expansion on use.
-    /// External and unparsed entities are recorded by name only; they are never resolved.
-    /// Parameter entities are not read, so, as XML 1.0 §5.1 requires of a processor that
-    /// does not read them, declarations after the first parameter-entity reference are skipped.
     struct Declarations: Sendable {
 
         var replacements: [String: [UInt8]] = [:]

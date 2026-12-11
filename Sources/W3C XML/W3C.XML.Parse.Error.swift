@@ -27,16 +27,12 @@ extension W3C.XML.Parse {
 
         case missingRootElement
 
-        /// A reference to an external or unparsed entity, which is never resolved.
         case externalEntity(String)
 
-        /// An entity whose replacement text references itself, directly or indirectly.
         case recursiveEntity(String)
 
-        /// Entity references nested deeper than ``W3C.XML/Entity/Limits/depth``.
         case entityDepthExceeded(limit: Int)
 
-        /// Entity expansions producing more than ``W3C.XML/Entity/Limits/expandedBytes``.
         case entityExpansionExceeded(limit: Int)
     }
 }

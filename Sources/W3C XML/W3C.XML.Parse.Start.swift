@@ -7,7 +7,6 @@ public import W3C
 
 extension W3C.XML.Parse {
 
-    /// Parses a start tag or an empty-element tag: its name, attributes and namespace declarations.
     @usableFromInline
     struct Start<Input: Cursor.`Protocol`>: Parser::Parsing, Sendable
     where Input: Sendable, Input.Element == Byte, Input.Failure == Never {

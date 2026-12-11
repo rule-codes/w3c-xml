@@ -10,7 +10,6 @@ extension W3C.XML {
 
         public var root: Element
 
-        /// The comments and processing instructions between the declaration and the root, in order.
         public var prologue: [Content]
 
         public var epilogue: [Content]

@@ -157,8 +157,6 @@ extension W3C.XML.Parse.Document {
 
 extension W3C.XML {
 
-    /// Parses a document, including the replacement text of general entities declared in
-    /// its internal DTD subset within `entityLimits`. External entities are never resolved.
     public static func parse(
         _ string: String,
         depth: Cardinal = 10000,
@@ -168,8 +166,6 @@ extension W3C.XML {
         return try parseDocument(&input, depth: Int(clamping: depth), entityLimits: entityLimits)
     }
 
-    /// Parses a document, including the replacement text of general entities declared in
-    /// its internal DTD subset within `entityLimits`. External entities are never resolved.
     public static func parse<Bytes>(
         _ bytes: Bytes,
         depth: Cardinal = 10000,

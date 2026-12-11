@@ -9,7 +9,6 @@ extension W3C.XML.Parse {
 
         public let limit: Int
 
-        /// A nesting depth of `value` elements, which may not exceed `limit` elements.
         @inlinable
         public init(value: Cardinal = 0, limit: Cardinal = 512) {
             self.value = Int(clamping: value)

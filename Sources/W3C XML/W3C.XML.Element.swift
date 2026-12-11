@@ -120,7 +120,6 @@ extension W3C.XML.Element {
         child(name)
     }
 
-    /// The child element at `index`, counted from 0 among the child elements, or `nil` if there is none.
     @inlinable
     public subscript(_ index: Ordinal) -> W3C.XML.Element? {
         let children = self.children

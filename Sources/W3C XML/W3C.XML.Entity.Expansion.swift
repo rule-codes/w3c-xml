@@ -7,14 +7,6 @@ import W3C
 
 extension W3C.XML.Entity {
 
-    /// Includes the replacement text of internal general entities where the document
-    /// references them (XML 1.0 §4.4): in content as markup, in attribute values as data.
-    ///
-    /// References inside comments, CDATA sections and processing instructions are left alone,
-    /// as are character references, predefined entities and undeclared names. A reference to
-    /// an external or unparsed entity throws ``W3C.XML/Parse/Error/externalEntity(_:)``,
-    /// since external entities are never resolved. Recursion, nesting depth and the total
-    /// expanded size are bounded by ``Limits``.
     struct Expansion {
 
         let declarations: Declarations
@@ -177,8 +169,6 @@ extension W3C.XML.Entity.Expansion {
         output.append(contentsOf: replacement)
     }
 
-    /// Checks that a replacement text included in content is well-formed content on its own
-    /// (XML 1.0 §4.3.2), so an entity cannot open a tag that the document closes.
     mutating func validate(_ name: String, _ replacement: [UInt8]) throws(W3C.XML.Parse.Error) {
         guard !validated.contains(name) else { return }
 

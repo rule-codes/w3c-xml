@@ -6,18 +6,12 @@ extension W3C.XML {
 
     public struct Position: Sendable, Hashable {
 
-        /// The number of bytes before this position.
         public let offset: Int
 
-        /// The line, counted from 1.
         public let line: Int
 
-        /// The column, counted from 1, in bytes.
         public let column: Int
 
-        /// A position at `offset` bytes from the start, on line `line`, in column `column`.
-        ///
-        /// `line` and `column` count from 1: the first line is 1, the first column is 1.
         @inlinable
         public init(offset: Ordinal, line: Cardinal, column: Cardinal) {
             self.offset = Int(bitPattern: offset)

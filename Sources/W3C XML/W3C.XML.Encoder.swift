@@ -116,8 +116,6 @@ extension W3C.XML.Encoder {
         buffer.append(ASCII.Code.greaterThanSign.byte.underlying)
     }
 
-    /// Writes a processing instruction, separating each `?>` in its data with a space,
-    /// since the data cannot contain it and has no escape.
     @inlinable
     package mutating func encodeInstruction<Buffer: RangeReplaceableCollection>(
         _ instruction: W3C.XML.Instruction,
@@ -239,7 +237,6 @@ extension W3C.XML.Encoder {
         }
     }
 
-    /// Writes a CDATA section, splitting it around each `]]>` so the text never ends the section early.
     @inlinable
     package mutating func encodeCDATA<Buffer: RangeReplaceableCollection>(
         _ text: String,
@@ -257,8 +254,6 @@ extension W3C.XML.Encoder {
         buffer.append(contentsOf: Swift::Array("]]>".utf8))
     }
 
-    /// Writes a comment, separating each `--` and a final `-` with a space,
-    /// since a comment cannot contain them and has no escape.
     @inlinable
     package mutating func encodeComment<Buffer: RangeReplaceableCollection>(
         _ text: String,
