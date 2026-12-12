@@ -25,14 +25,20 @@ extension W3C.XML {
 
 extension W3C.XML.Declaration: CustomStringConvertible {
     public var description: String {
-        var result = "<?xml version=\"\(version.rawValue)\""
+        var result = ""
+        result.reserveCapacity(64 + (encoding?.utf8.count ?? 0))
+        result += "<?xml version=\""
+        result += version.rawValue
+        result += "\""
 
         if let encoding {
-            result += " encoding=\"\(encoding)\""
+            result += " encoding=\""
+            result += encoding
+            result += "\""
         }
 
         if let standalone {
-            result += " standalone=\"\(standalone ? "yes" : "no")\""
+            result += standalone ? " standalone=\"yes\"" : " standalone=\"no\""
         }
 
         result += "?>"

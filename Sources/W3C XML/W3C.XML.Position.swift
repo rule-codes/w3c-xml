@@ -42,6 +42,15 @@ extension W3C.XML.Position {
 
 extension W3C.XML.Position: CustomStringConvertible {
     public var description: String {
-        "line \(line), column \(column) (byte \(offset))"
+        var result = ""
+        result.reserveCapacity(80)
+        result += "line "
+        result += String(line)
+        result += ", column "
+        result += String(column)
+        result += " (byte "
+        result += String(offset)
+        result += ")"
+        return result
     }
 }

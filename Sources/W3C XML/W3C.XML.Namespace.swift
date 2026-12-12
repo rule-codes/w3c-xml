@@ -35,9 +35,17 @@ extension W3C.XML.Namespace {
 
 extension W3C.XML.Namespace: CustomStringConvertible {
     public var description: String {
+        var result = ""
+        result.reserveCapacity(9 + (prefix?.utf8.count ?? 0) + uri.utf8.count)
         if let prefix {
-            return "xmlns:\(prefix)=\"\(uri)\""
+            result += "xmlns:"
+            result += prefix
+        } else {
+            result += "xmlns"
         }
-        return "xmlns=\"\(uri)\""
+        result += "=\""
+        result += uri
+        result += "\""
+        return result
     }
 }
