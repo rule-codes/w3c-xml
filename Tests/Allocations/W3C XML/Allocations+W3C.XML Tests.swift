@@ -9,14 +9,14 @@
         @Test
         func `W3C.XML.parse by hand`() {
             Self.record("W3C.XML.parse(_:depth:entityLimits:)", expected: 758) {
-                Benchmark.consume(try? W3C.XML.parse(Self.document))
+                do { Benchmark.consume(try W3C.XML.parse(Self.document)) } catch {}
             }
         }
 
         @Test
         func `W3C.XML.fragment by hand`() {
             Self.record("W3C.XML.fragment(_:depth:)", expected: 5) {
-                Benchmark.consume(try? W3C.XML.fragment(Self.document))
+                do { Benchmark.consume(try W3C.XML.fragment(Self.document)) } catch {}
             }
         }
 

@@ -33,22 +33,6 @@ extension W3C.XML {
 
 extension W3C.XML.Parser {
 
-    @available(*, deprecated, renamed: "init(_:depth:)")
-    @inlinable
-    public init(_ input: consuming Input, maxDepth: Cardinal) {
-        self.init(input, depth: maxDepth)
-    }
-
-    @available(*, deprecated, message: "rewrite: Parser.init($0, depth: Cardinal(UInt(clamping: $1)))")
-    @_disfavoredOverload
-    @inlinable
-    public init(_ input: consuming Input, maxDepth: some BinaryInteger) {
-        self.init(input, depth: Cardinal(UInt(clamping: maxDepth)))
-    }
-}
-
-extension W3C.XML.Parser {
-
     public var currentPosition: W3C.XML.Position {
         lexer.currentPosition
     }
@@ -105,7 +89,7 @@ extension W3C.XML.Parser {
                 if root != nil {
                     throw .multipleRootElements(at: lexer.currentPosition)
                 }
-                pushBack(token)
+                unread(token)
                 root = try parseElement()
 
             default:
@@ -139,7 +123,7 @@ extension W3C.XML.Parser {
                 continue
 
             case .startTagOpen:
-                pushBack(token)
+                unread(token)
                 return try parseElement()
 
             default:
@@ -171,8 +155,8 @@ extension W3C.XML.Parser {
     }
 
     @inlinable
-    package mutating func pushBack(_ token: W3C.XML.Token) {
-        precondition(lookahead == nil, "Cannot push back when lookahead is set")
+    package mutating func unread(_ token: W3C.XML.Token) {
+        precondition(lookahead == nil, "Cannot unread when lookahead is set")
         lookahead = token
     }
 }
@@ -326,7 +310,7 @@ extension W3C.XML.Parser {
                 content.append(.instruction(pi))
 
             case .startTagOpen:
-                pushBack(token)
+                unread(token)
                 let child = try parseElement()
                 content.append(.element(child))
 

@@ -24,22 +24,6 @@ extension W3C.XML.Parse {
 
 extension W3C.XML.Parse.Document {
 
-    @available(*, deprecated, renamed: "init(depth:)")
-    @inlinable
-    public init(maxDepth: Cardinal) {
-        self.init(depth: maxDepth)
-    }
-
-    @available(*, deprecated, message: "rewrite: Document.init(depth: Cardinal(UInt(clamping: $0)))")
-    @_disfavoredOverload
-    @inlinable
-    public init(maxDepth: some BinaryInteger) {
-        self.init(depth: Cardinal(UInt(clamping: maxDepth)))
-    }
-}
-
-extension W3C.XML.Parse.Document {
-
     public typealias Output = W3C.XML.Document
     public typealias Failure = W3C.XML.Parse.Error
 
@@ -269,80 +253,5 @@ extension W3C.XML {
         Parse.Whitespace<ArraySlice<Byte>>().parse(&input)
 
         return try Parse.element(&input, depth: Int(clamping: depth))
-    }
-}
-
-extension W3C.XML {
-
-    @available(*, deprecated, message: "rewrite: parse($0, depth: Cardinal(UInt(clamping: $1)))")
-    @_disfavoredOverload
-    public static func parse(_ string: String, maxDepth: some BinaryInteger) throws(Parse.Error) -> Document {
-        try parse(string, depth: Cardinal(UInt(clamping: maxDepth)))
-    }
-
-    @available(
-        *,
-        deprecated,
-        message: "rewrite: parse($0, depth: Cardinal(UInt(clamping: $1)), entityLimits: $2)"
-    )
-    @_disfavoredOverload
-    public static func parse(
-        _ string: String,
-        maxDepth: some BinaryInteger,
-        entityLimits: Entity.Limits
-    ) throws(Parse.Error) -> Document {
-        try parse(string, depth: Cardinal(UInt(clamping: maxDepth)), entityLimits: entityLimits)
-    }
-
-    @available(*, deprecated, message: "rewrite: parse($0, depth: Cardinal(UInt(clamping: $1)))")
-    @_disfavoredOverload
-    public static func parse<Bytes>(_ bytes: Bytes, maxDepth: some BinaryInteger) throws(Parse.Error) -> Document
-    where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
-        try parse(bytes, depth: Cardinal(UInt(clamping: maxDepth)))
-    }
-
-    @available(
-        *,
-        deprecated,
-        message: "rewrite: parse($0, depth: Cardinal(UInt(clamping: $1)), entityLimits: $2)"
-    )
-    @_disfavoredOverload
-    public static func parse<Bytes>(
-        _ bytes: Bytes,
-        maxDepth: some BinaryInteger,
-        entityLimits: Entity.Limits
-    ) throws(Parse.Error) -> Document
-    where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
-        try parse(bytes, depth: Cardinal(UInt(clamping: maxDepth)), entityLimits: entityLimits)
-    }
-
-    @available(*, deprecated, message: "rewrite: fragment($0, depth: Cardinal(UInt(clamping: $1)))")
-    @_disfavoredOverload
-    public static func fragment(_ string: String, maxDepth: some BinaryInteger) throws(Parse.Error) -> Element {
-        try fragment(string, depth: Cardinal(UInt(clamping: maxDepth)))
-    }
-
-    @available(*, deprecated, renamed: "parse(_:depth:entityLimits:)")
-    public static func parse(
-        _ string: String,
-        maxDepth: Cardinal,
-        entityLimits: Entity.Limits = Entity.Limits()
-    ) throws(Parse.Error) -> Document {
-        try parse(string, depth: maxDepth, entityLimits: entityLimits)
-    }
-
-    @available(*, deprecated, renamed: "parse(_:depth:entityLimits:)")
-    public static func parse<Bytes>(
-        _ bytes: Bytes,
-        maxDepth: Cardinal,
-        entityLimits: Entity.Limits = Entity.Limits()
-    ) throws(Parse.Error) -> Document
-    where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
-        try parse(bytes, depth: maxDepth, entityLimits: entityLimits)
-    }
-
-    @available(*, deprecated, renamed: "fragment(_:depth:)")
-    public static func fragment(_ string: String, maxDepth: Cardinal) throws(Parse.Error) -> Element {
-        try fragment(string, depth: maxDepth)
     }
 }

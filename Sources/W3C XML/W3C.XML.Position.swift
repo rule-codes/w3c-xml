@@ -23,20 +23,6 @@ extension W3C.XML {
 
 extension W3C.XML.Position {
 
-    @available(
-        *,
-        deprecated,
-        message: "rewrite: Position.init(offset: Ordinal(UInt(clamping: $0)), line: Cardinal(UInt(clamping: $1)), column: Cardinal(UInt(clamping: $2)))"
-    )
-    @_disfavoredOverload
-    @inlinable
-    public init(offset: some BinaryInteger, line: some BinaryInteger, column: some BinaryInteger) {
-        self.init(offset: Ordinal(UInt(clamping: offset)), line: Cardinal(UInt(clamping: line)), column: Cardinal(UInt(clamping: column)))
-    }
-}
-
-extension W3C.XML.Position {
-
     public static let start = Self(offset: .zero, line: .one, column: .one)
 }
 
