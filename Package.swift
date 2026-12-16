@@ -26,11 +26,7 @@ let package = Package(
         .package(
             url: "https://github.com/rule-codes/parser",
             branch: "main",
-            traits: ["Append", "CollectionLeaves", "IteratorLeaves", "Map", "Product", "Skip", "Collection", "Either", "Iterator"]
-        ),
-        .package(
-            url: "https://github.com/rule-codes/parser-machine",
-            branch: "main"
+            traits: ["Append", "CollectionLeaves", "IteratorLeaves", "Map", "Product", "Skip", "Collection", "Either", "Iterator", "Machine"]
         ),
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
         .package(url: "https://github.com/rule-codes/ordinal", branch: "main"),
@@ -55,7 +51,6 @@ let package = Package(
                     package: "standard-library-extensions"
                 ),
                 .product(name: "Parser", package: "parser"),
-                .product(name: "Parser Machine", package: "parser-machine"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Ordinal", package: "ordinal"),
                 .product(name: "Binary", package: "binary"),
