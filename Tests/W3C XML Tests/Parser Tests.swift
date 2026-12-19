@@ -64,8 +64,27 @@ struct `Parser Tests` {
             """
         )
         #expect(doc.root.namespaces.count == 2)
-        #expect(doc.root.namespaces[0].uri == "http://example.com")
+        #expect(doc.root.namespaces[0].uri?.value == "http://example.com")
         #expect(doc.root.namespaces[1].prefix == "ex")
+    }
+
+    @Test
+    func `Empty default namespace declaration undeclares it`() throws {
+        let doc = try W3C.XML.parse(#"<root xmlns=""/>"#)
+        #expect(doc.root.namespaces == [W3C.XML.Namespace(prefix: nil, uri: nil)])
+    }
+
+    @Test
+    func `Relative namespace name is kept`() throws {
+        let doc = try W3C.XML.parse(#"<root xmlns:my="myNS"/>"#)
+        #expect(doc.root.namespaces.first?.uri?.value == "myNS")
+    }
+
+    @Test
+    func `Namespace name that is not an IRI reference is a parse error`() {
+        #expect(throws: W3C.XML.Parse.Error.invalidNamespaceName("not an iri")) {
+            _ = try W3C.XML.parse(#"<root xmlns:ex="not an iri"/>"#)
+        }
     }
 
     @Test

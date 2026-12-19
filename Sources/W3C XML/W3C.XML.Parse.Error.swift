@@ -23,6 +23,8 @@ extension W3C.XML.Parse {
 
         case duplicateAttribute(name: String)
 
+        case invalidNamespaceName(String)
+
         case multipleRootElements
 
         case missingRootElement
@@ -63,6 +65,9 @@ extension W3C.XML.Parse.Error: CustomStringConvertible {
 
         case .duplicateAttribute(let name):
             return "Duplicate attribute: \(name)"
+
+        case .invalidNamespaceName(let value):
+            return "Namespace name is not an IRI reference: \(value)"
 
         case .multipleRootElements:
             return "Multiple root elements found"

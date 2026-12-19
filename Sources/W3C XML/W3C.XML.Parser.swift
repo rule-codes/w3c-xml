@@ -205,7 +205,10 @@ extension W3C.XML.Parser {
                             at: lexer.currentPosition
                         )
                     }
-                    namespaces.append(W3C.XML.Namespace(prefix: nil, uri: uri))
+                    guard let namespace = W3C.XML.Namespace.declared(prefix: nil, value: uri) else {
+                        throw .invalidNamespaceName(uri, at: lexer.currentPosition)
+                    }
+                    namespaces.append(namespace)
                 } else if attrName.prefix == "xmlns" {
 
                     guard let eqToken = try nextToken(), case .equals = eqToken else {
@@ -223,7 +226,10 @@ extension W3C.XML.Parser {
                             at: lexer.currentPosition
                         )
                     }
-                    namespaces.append(W3C.XML.Namespace(prefix: attrName.local, uri: uri))
+                    guard let namespace = W3C.XML.Namespace.declared(prefix: attrName.local, value: uri) else {
+                        throw .invalidNamespaceName(uri, at: lexer.currentPosition)
+                    }
+                    namespaces.append(namespace)
                 } else {
 
                     let fullName = attrName.qualified

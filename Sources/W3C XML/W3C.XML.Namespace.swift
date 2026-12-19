@@ -1,3 +1,4 @@
+public import IETF_RFC_3987
 public import W3C
 
 extension W3C.XML {
@@ -6,16 +7,30 @@ extension W3C.XML {
 
         public var prefix: String?
 
-        // swift-linter:disable:next raw concept
-        // REASON: A namespace name, an attribute value the parser keeps as written and compares as text, with no promise that it resolves; XML 1.1 lets it be an IRI; looked at RFC_3986.URI, which refuses non-ASCII, and swift-rfc-3986 isn't among this package's tight dependencies.
-        public var uri: String
+        public var uri: IETF.RFC.`3987`.IRI.Reference?
 
         @inlinable
-        // swift-linter:disable:next raw concept
-        // REASON: A namespace name, an attribute value the parser keeps as written and compares as text, with no promise that it resolves; XML 1.1 lets it be an IRI; looked at RFC_3986.URI, which refuses non-ASCII, and swift-rfc-3986 isn't among this package's tight dependencies.
-        public init(prefix: String? = nil, uri: String) {
+        public init(prefix: String? = nil, uri: IETF.RFC.`3987`.IRI.Reference?) {
             self.prefix = prefix
             self.uri = uri
+        }
+
+        @inlinable
+        public init(prefix: String? = nil, uri: IETF.RFC.`3987`.IRI) {
+            self.init(prefix: prefix, uri: IETF.RFC.`3987`.IRI.Reference(iri: uri))
+        }
+    }
+}
+
+extension W3C.XML.Namespace {
+
+    @usableFromInline
+    static func declared(prefix: String?, value: String) -> Self? {
+        guard !value.isEmpty else { return Self(prefix: prefix, uri: nil) }
+        do throws(IETF.RFC.`3987`.IRI.Error) {
+            return Self(prefix: prefix, uri: try IETF.RFC.`3987`.IRI.Reference(value))
+        } catch {
+            return nil
         }
     }
 }
@@ -35,8 +50,9 @@ extension W3C.XML.Namespace {
 
 extension W3C.XML.Namespace: CustomStringConvertible {
     public var description: String {
+        let name = uri?.value ?? ""
         var result = ""
-        result.reserveCapacity(9 + (prefix?.utf8.count ?? 0) + uri.utf8.count)
+        result.reserveCapacity(9 + (prefix?.utf8.count ?? 0) + name.utf8.count)
         if let prefix {
             result += "xmlns:"
             result += prefix
@@ -44,7 +60,7 @@ extension W3C.XML.Namespace: CustomStringConvertible {
             result += "xmlns"
         }
         result += "=\""
-        result += uri
+        result += name
         result += "\""
         return result
     }

@@ -29,6 +29,7 @@ let package = Package(
             traits: ["Append", "CollectionLeaves", "IteratorLeaves", "Map", "Product", "Skip", "Collection", "Either", "Iterator", "Machine"]
         ),
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-3987", branch: "main"),
         .package(url: "https://github.com/rule-codes/ordinal", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/binary",
@@ -52,6 +53,7 @@ let package = Package(
                 ),
                 .product(name: "Parser", package: "parser"),
                 .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "IETF RFC 3987", package: "ietf-rfc-3987"),
                 .product(name: "Ordinal", package: "ordinal"),
                 .product(name: "Binary", package: "binary"),
                 .product(name: "ASCII", package: "ascii"),

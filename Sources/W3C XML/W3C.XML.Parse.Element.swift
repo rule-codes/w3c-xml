@@ -70,9 +70,15 @@ extension W3C.XML.Parse.Element {
             let attr = try W3C.XML.Parse.Attribute<Input>().parse(&input)
 
             if attr.name.qualified == "xmlns" {
-                namespaces.append(W3C.XML.Namespace(prefix: nil, uri: attr.value))
+                guard let namespace = W3C.XML.Namespace.declared(prefix: nil, value: attr.value) else {
+                    throw .invalidNamespaceName(attr.value)
+                }
+                namespaces.append(namespace)
             } else if attr.name.prefix == "xmlns" {
-                namespaces.append(W3C.XML.Namespace(prefix: attr.name.local, uri: attr.value))
+                guard let namespace = W3C.XML.Namespace.declared(prefix: attr.name.local, value: attr.value) else {
+                    throw .invalidNamespaceName(attr.value)
+                }
+                namespaces.append(namespace)
             } else {
 
                 guard !seenAttributes.contains(attr.name.qualified) else {

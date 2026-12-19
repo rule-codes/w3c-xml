@@ -14,6 +14,8 @@ public enum __W3CXMLParserError: Swift::Error, Sendable, Hashable {
 
     case duplicateAttribute(name: String, at: W3C.XML.Position)
 
+    case invalidNamespaceName(String, at: W3C.XML.Position)
+
     case missingRootElement(at: W3C.XML.Position)
 
     case multipleRootElements(at: W3C.XML.Position)
@@ -39,6 +41,9 @@ extension __W3CXMLParserError: CustomStringConvertible {
 
         case .duplicateAttribute(let name, let pos):
             return "Duplicate attribute '\(name)' at \(pos)"
+
+        case .invalidNamespaceName(let value, let pos):
+            return "Namespace name '\(value)' at \(pos) is not an IRI reference"
 
         case .missingRootElement(let pos):
             return "Missing root element at \(pos)"

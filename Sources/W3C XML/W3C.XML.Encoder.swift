@@ -160,7 +160,7 @@ extension W3C.XML.Encoder {
             }
             buffer.append(ASCII.Code.equalsSign.byte.underlying)
             buffer.append(ASCII.Code.quotationMark.byte.underlying)
-            encodeAttributeValue(ns.uri, into: &buffer)
+            encodeAttributeValue(ns.uri?.value ?? "", into: &buffer)
             buffer.append(ASCII.Code.quotationMark.byte.underlying)
         }
 
