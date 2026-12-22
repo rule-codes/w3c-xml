@@ -49,12 +49,7 @@ extension W3C.XML.Element {
         return buffer
     }
 
-    @inlinable
-    public func encode<Buffer: RangeReplaceableCollection>(
-        into buffer: inout Buffer,
-        options: W3C.XML.Options = W3C.XML.Options()
-    ) where Buffer.Element == UInt8 {
-        var encoder = W3C.XML.Encoder(options: options)
-        encoder.encodeElement(self, into: &buffer)
-    }
 }
+
+extension W3C.XML.Encode: Swift.Equatable {}
+extension W3C.XML.Encode: Swift.Hashable {}

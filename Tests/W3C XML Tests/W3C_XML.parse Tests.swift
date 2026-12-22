@@ -32,8 +32,6 @@ extension `W3C.XML.parse Tests` {
             #expect(doc.declaration?.version == .v1_0)
             #expect(doc.root.name.local == "a")
             #expect(try W3C.XML.parse("\u{FEFF}<a/>").root.name.local == "a")
-            var parser = W3C.XML.Parser([Byte](bitPatterns: bytes)[...])
-            #expect(try parser.parse().root.name.local == "a")
         }
 
         @Test

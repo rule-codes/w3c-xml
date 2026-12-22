@@ -53,10 +53,6 @@ extension W3C.XML.Entity {
 
 extension W3C.XML.Entity {
 
-    public static let textEscapeRequired: Set<Character> = ["<", "&"]
-
-    public static let attributeEscapeRequired: Set<Character> = ["<", "&", "\"", "'"]
-
     @inlinable
     public static func escapeText(_ text: String) -> String {
         var result = ""
@@ -78,30 +74,4 @@ extension W3C.XML.Entity {
         return result
     }
 
-    @inlinable
-    public static func escapeAttribute(_ value: String, quote: Character = "\"") -> String {
-        var result = ""
-        result.reserveCapacity(value.count)
-
-        for char in value {
-            switch char {
-            case "<":
-                result += "&lt;"
-
-            case "&":
-                result += "&amp;"
-
-            case "\"" where quote == "\"":
-                result += "&quot;"
-
-            case "'" where quote == "'":
-                result += "&apos;"
-
-            default:
-                result.append(char)
-            }
-        }
-
-        return result
-    }
 }

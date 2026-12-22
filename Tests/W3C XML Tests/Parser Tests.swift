@@ -115,8 +115,7 @@ struct `Parser Tests` {
             <root/>
             """
         )
-        #expect(doc.prologue.count == 1)
-        #expect(doc.prologue[0].instruction?.target == "xml-stylesheet")
+        #expect(doc.prologue == [.instruction(W3C.XML.Instruction(target: "xml-stylesheet", data: "type=\"text/xsl\" href=\"style.xsl\""))])
     }
 
     @Test

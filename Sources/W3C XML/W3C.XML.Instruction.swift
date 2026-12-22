@@ -15,12 +15,3 @@ extension W3C.XML {
         }
     }
 }
-
-extension W3C.XML.Instruction: CustomStringConvertible {
-    public var description: String {
-        if let data {
-            return "<?\(target) \(data)?>"
-        }
-        return "<?\(target)?>"
-    }
-}

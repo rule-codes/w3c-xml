@@ -58,7 +58,7 @@ extension W3C.XML.Parse.Reference {
             throw .invalidCharacterReference(isHex ? "&#x;" : "&#;")
         }
 
-        var slice = digits[...]
+        var slice = ArraySlice(digits)
         let value: UInt32
         do {
             value =

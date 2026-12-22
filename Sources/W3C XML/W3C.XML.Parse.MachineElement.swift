@@ -142,7 +142,9 @@ extension W3C.XML.Parse {
             }
         )
         .limited(depth: Cardinal(UInt(clamping: depth))) { _ in
-            W3C.XML.Parse.Error.depthExceeded(limit: depth)
+            let error = W3C.XML.Parse.Error.depthExceeded(limit: depth)
+            if failure.error == nil { failure.error = error }
+            return error
         }
     }
 

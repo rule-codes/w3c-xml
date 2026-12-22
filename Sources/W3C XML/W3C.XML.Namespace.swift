@@ -47,21 +47,3 @@ extension W3C.XML.Namespace {
         uri: "http://www.w3.org/2000/xmlns/"
     )
 }
-
-extension W3C.XML.Namespace: CustomStringConvertible {
-    public var description: String {
-        let name = uri?.value ?? ""
-        var result = ""
-        result.reserveCapacity(9 + (prefix?.utf8.count ?? 0) + name.utf8.count)
-        if let prefix {
-            result += "xmlns:"
-            result += prefix
-        } else {
-            result += "xmlns"
-        }
-        result += "=\""
-        result += name
-        result += "\""
-        return result
-    }
-}

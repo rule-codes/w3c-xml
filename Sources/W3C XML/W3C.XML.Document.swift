@@ -30,33 +30,3 @@ extension W3C.XML {
         }
     }
 }
-
-extension W3C.XML.Document: CustomStringConvertible {
-    public var description: String {
-        var result = ""
-
-        if let declaration {
-            result += declaration.description
-            result += "\n"
-        }
-
-        if let doctype {
-            result += doctype.description
-            result += "\n"
-        }
-
-        for item in prologue {
-            result += item.description
-            result += "\n"
-        }
-
-        result += root.description
-
-        for item in epilogue {
-            result += "\n"
-            result += item.description
-        }
-
-        return result
-    }
-}

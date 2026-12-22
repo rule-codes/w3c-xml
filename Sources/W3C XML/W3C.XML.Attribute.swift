@@ -21,20 +21,3 @@ extension W3C.XML {
         }
     }
 }
-
-extension W3C.XML.Attribute: CustomStringConvertible {
-    public var description: String {
-
-        var escaped = ""
-        escaped.reserveCapacity(value.count)
-        for char in value {
-            switch char {
-            case "&": escaped.append("&amp;")
-            case "\"": escaped.append("&quot;")
-            case "<": escaped.append("&lt;")
-            default: escaped.append(char)
-            }
-        }
-        return "\(name.qualified)=\"\(escaped)\""
-    }
-}

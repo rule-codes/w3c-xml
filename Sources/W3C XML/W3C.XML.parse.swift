@@ -1,121 +1,14 @@
 import ASCII
 import Byte
 public import Cardinal
-public import Cursor
+import Cursor
 import Machine
 import Parser
 public import W3C
 
 extension W3C.XML.Parse {
 
-    public struct Document<Input: Cursor.`Protocol`>: Parser::Parsing, Sendable
-    where Input: Sendable, Input.Element == Byte, Input.Failure == Never {
-
-        @usableFromInline
-        let depth: Cardinal
-
-        @inlinable
-        public init(depth: Cardinal = 512) {
-            self.depth = depth
-        }
-    }
-}
-
-extension W3C.XML.Parse.Document {
-
-    public typealias Output = W3C.XML.Document
-    public typealias Failure = W3C.XML.Parse.Error
-
-    @inlinable
-    public func parse(_ input: inout Input) throws(Failure) -> Output {
-        var declaration: W3C.XML.Declaration? = nil
-        var doctype: W3C.XML.Doctype? = nil
-        var prologue: [W3C.XML.Content] = []
-        var root: W3C.XML.Element? = nil
-        var epilogue: [W3C.XML.Content] = []
-
-        W3C.XML.Parse.Whitespace<Input>().parse(&input)
-
-        while let byte = input.xmlPeek() {
-            if byte == ASCII.Code.lessThanSign.byte {
-                let saved = input.checkpoint
-                _ = input.next()
-
-                guard let next = input.xmlPeek() else {
-                    input.seek(to: saved)
-                    throw .unexpectedEndOfInput(expected: "element")
-                }
-
-                if next == ASCII.Code.questionMark.byte {
-
-                    input.seek(to: saved)
-
-                    if isXMLDeclaration(&input) {
-                        declaration = try W3C.XML.Parse.XMLDeclaration<Input>().parse(&input)
-                    } else {
-                        let pi = try W3C.XML.Parse.ProcessingInstruction<Input>().parse(&input)
-                        if root == nil {
-                            prologue.append(.instruction(pi))
-                        } else {
-                            epilogue.append(.instruction(pi))
-                        }
-                    }
-                } else if next == ASCII.Code.exclamationPoint.byte {
-
-                    _ = input.next()
-                    guard let third = input.xmlPeek() else {
-                        input.seek(to: saved)
-                        throw .unexpectedEndOfInput(expected: "comment or DOCTYPE")
-                    }
-
-                    if third == ASCII.Code.hyphen.byte {
-
-                        input.seek(to: saved)
-                        let text = try W3C.XML.Parse.Comment<Input>().parse(&input)
-                        if root == nil {
-                            prologue.append(.comment(text))
-                        } else {
-                            epilogue.append(.comment(text))
-                        }
-
-                    } else if third == ASCII.Code.D.byte {
-
-                        input.seek(to: saved)
-                        doctype = try W3C.XML.Parse.Doctype<Input>().parse(&input)
-                    } else {
-                        input.seek(to: saved)
-                        throw .expected("comment or DOCTYPE")
-                    }
-                } else {
-
-                    input.seek(to: saved)
-                    if root != nil {
-                        throw .multipleRootElements
-                    }
-                    root = try W3C.XML.Parse.Element<Input>(depth: W3C.XML.Parse.Depth(limit: depth)).parse(&input)
-                }
-            } else if W3C.XML.isWhitespace(byte) {
-                W3C.XML.Parse.Whitespace<Input>().parse(&input)
-            } else {
-                throw .expected("< or whitespace")
-            }
-        }
-
-        guard let rootElement = root else {
-            throw .missingRootElement
-        }
-
-        return W3C.XML.Document(
-            declaration: declaration,
-            doctype: doctype,
-            root: rootElement,
-            prologue: prologue,
-            epilogue: epilogue
-        )
-    }
-
-    @inlinable
-    package func isXMLDeclaration(_ input: inout Input) -> Bool {
+    package static func isXMLDeclaration(_ input: inout ArraySlice<Byte>) -> Bool {
         let saved = input.checkpoint
 
         let pattern: [Byte] = [
@@ -145,7 +38,7 @@ extension W3C.XML {
         depth: Cardinal = 10000,
         entityLimits: Entity.Limits = Entity.Limits()
     ) throws(Parse.Error) -> Document {
-        var input = [Byte](utf8: String(string))[...]
+        var input = ArraySlice([Byte](utf8: String(string)))
         return try parseDocument(&input, depth: Int(clamping: depth), entityLimits: entityLimits)
     }
 
@@ -155,7 +48,7 @@ extension W3C.XML {
         entityLimits: Entity.Limits = Entity.Limits()
     ) throws(Parse.Error) -> Document
     where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
-        var input = [Byte](bitPatterns: bytes)[...]
+        var input = ArraySlice([Byte](bitPatterns: bytes))
         return try parseDocument(&input, depth: Int(clamping: depth), entityLimits: entityLimits)
     }
 
@@ -168,7 +61,7 @@ extension W3C.XML {
         Parse.Whitespace<ArraySlice<Byte>>().parse(&input)
 
         var declaration: Declaration?
-        if Parse.Document<ArraySlice<Byte>>().isXMLDeclaration(&input) {
+        if Parse.isXMLDeclaration(&input) {
             declaration = try Parse.XMLDeclaration<ArraySlice<Byte>>().parse(&input)
         }
 
@@ -209,7 +102,7 @@ extension W3C.XML {
                     depth: depth
                 )
                 let expanded = try expansion.markup(input.map(\.bitPattern))
-                input = expanded.map(Byte.init(bitPattern:))[...]
+                input = ArraySlice(expanded.map(Byte.init(bitPattern:)))
             }
         }
 
@@ -248,7 +141,7 @@ extension W3C.XML {
         _ string: String,
         depth: Cardinal = 10000
     ) throws(Parse.Error) -> Element {
-        var input = [Byte](utf8: String(string))[...]
+        var input = ArraySlice([Byte](utf8: String(string)))
         Parse.Whitespace<ArraySlice<Byte>>().parse(&input)
 
         return try Parse.element(&input, depth: Int(clamping: depth))

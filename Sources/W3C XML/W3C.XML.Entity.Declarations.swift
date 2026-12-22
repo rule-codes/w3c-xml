@@ -179,7 +179,7 @@ extension W3C.XML.Entity.Declarations {
             index += 1
         }
         guard index > start else { throw .invalidName }
-        var input = [Byte](bitPatterns: bytes[start..<index])[...]
+        var input = ArraySlice([Byte](bitPatterns: bytes[start..<index]))
         let name = try W3C.XML.Parse.Name<ArraySlice<Byte>>().parse(&input)
         guard input.isEmpty else { throw .invalidName }
         return (name.qualified, index)

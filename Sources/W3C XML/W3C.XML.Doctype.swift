@@ -26,22 +26,3 @@ extension W3C.XML {
         }
     }
 }
-
-extension W3C.XML.Doctype: CustomStringConvertible {
-    public var description: String {
-        var result = "<!DOCTYPE \(name)"
-
-        if let publicID, let systemID {
-            result += " PUBLIC \"\(publicID)\" \"\(systemID)\""
-        } else if let systemID {
-            result += " SYSTEM \"\(systemID)\""
-        }
-
-        if let internalSubset {
-            result += " [\(internalSubset)]"
-        }
-
-        result += ">"
-        return result
-    }
-}

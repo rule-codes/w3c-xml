@@ -174,7 +174,7 @@ extension W3C.XML.Entity.Expansion {
         var wrapped = [Byte](utf8: "<x>")
         wrapped.append(contentsOf: replacement.map(Byte.init(bitPattern:)))
         wrapped.append(contentsOf: [Byte](utf8: "</x>"))
-        var input = wrapped[...]
+        var input = ArraySlice(wrapped)
 
         _ = try W3C.XML.Parse.element(&input, depth: depth)
         guard input.xmlPeek() == nil else {

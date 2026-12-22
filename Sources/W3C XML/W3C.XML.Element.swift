@@ -69,10 +69,6 @@ extension W3C.XML.Element {
         attributes.first { $0.name.qualified == name }?.value
     }
 
-    @inlinable
-    public func attribute(_ name: W3C.XML.Name) -> String? {
-        attributes.first { $0.name == name }?.value
-    }
 }
 
 extension W3C.XML.Element {
@@ -127,37 +123,4 @@ extension W3C.XML.Element {
         return children[position]
     }
 
-    @available(*, deprecated, message: "use subscript(_: Ordinal)")
-    @_disfavoredOverload
-    @inlinable
-    public subscript(_ index: some BinaryInteger) -> W3C.XML.Element? {
-        guard index >= 0 else { return nil }
-        return self[Ordinal(UInt(clamping: index))]
-    }
-}
-
-extension W3C.XML.Element: CustomStringConvertible {
-    public var description: String {
-        var result = "<\(name.qualified)"
-
-        for ns in namespaces {
-            result += " \(ns)"
-        }
-
-        for attr in attributes {
-            result += " \(attr)"
-        }
-
-        if content.isEmpty {
-            result += "/>"
-        } else {
-            result += ">"
-            for item in content {
-                result += item.description
-            }
-            result += "</\(name.qualified)>"
-        }
-
-        return result
-    }
 }

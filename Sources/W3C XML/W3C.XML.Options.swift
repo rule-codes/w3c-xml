@@ -29,3 +29,6 @@ extension W3C.XML {
         }
     }
 }
+
+extension W3C.XML.Options: Swift.Equatable {}
+extension W3C.XML.Options: Swift.Hashable {}
