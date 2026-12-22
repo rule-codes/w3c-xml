@@ -21,39 +21,38 @@ extension W3C.XML.Parse.Name {
 
     @inlinable
     public func parse(_ input: inout Input) throws(Failure) -> Output {
-        var bytes: [Byte] = []
+        var qualified = ""
 
         guard let first = input.xmlPeek() else {
             throw .unexpectedEndOfInput(expected: "name")
         }
 
         if W3C.XML.isASCIINameStartChar(first) {
-            bytes.append(try input.xmlTake(expected: "character"))
+            qualified.unicodeScalars.append(Unicode.Scalar(try input.xmlTake(expected: "character").bitPattern))
         } else {
 
-            let scalar = try consumeUTF8Scalar(&input, bytes: &bytes, checkStart: true)
+            let scalar = try consumeUTF8Scalar(&input)
             guard W3C.XML.isNameStartChar(scalar) else {
                 throw .invalidName
             }
+            qualified.unicodeScalars.append(scalar)
         }
 
         while let byte = input.xmlPeek() {
             if W3C.XML.isASCIINameChar(byte) {
-                bytes.append(try input.xmlTake(expected: "character"))
+                qualified.unicodeScalars.append(Unicode.Scalar(try input.xmlTake(expected: "character").bitPattern))
             } else if byte.bitPattern >= 0x80 {
 
                 let savedInput = input.checkpoint
-                let savedBytes = bytes
                 do throws(Failure) {
-                    let scalar = try consumeUTF8Scalar(&input, bytes: &bytes, checkStart: false)
+                    let scalar = try consumeUTF8Scalar(&input)
                     guard W3C.XML.isNameChar(scalar) else {
                         input.seek(to: savedInput)
-                        bytes = savedBytes
                         break
                     }
+                    qualified.unicodeScalars.append(scalar)
                 } catch {
                     input.seek(to: savedInput)
-                    bytes = savedBytes
                     break
                 }
             } else {
@@ -61,19 +60,16 @@ extension W3C.XML.Parse.Name {
             }
         }
 
-        guard !bytes.isEmpty else {
+        guard !qualified.isEmpty else {
             throw .invalidName
         }
 
-        let qualified = String(decoding: bytes, as: UTF8.self)
         return W3C.XML.Name(qualified)
     }
 
     @inlinable
     package func consumeUTF8Scalar(
-        _ input: inout Input,
-        bytes: inout [Byte],
-        checkStart: Bool
+        _ input: inout Input
     ) throws(Failure) -> Unicode.Scalar {
         guard let first = input.xmlPeek() else {
             throw .unexpectedEndOfInput(expected: "character")
@@ -84,7 +80,7 @@ extension W3C.XML.Parse.Name {
 
         if first.bitPattern < 0x80 {
 
-            bytes.append(try input.xmlTake(expected: "character"))
+            _ = try input.xmlTake(expected: "character")
             return Unicode.Scalar(first.bitPattern)
         } else if first.bitPattern & 0xE0 == 0xC0 {
 
@@ -102,7 +98,7 @@ extension W3C.XML.Parse.Name {
             throw .invalidName
         }
 
-        bytes.append(try input.xmlTake(expected: "character"))
+        _ = try input.xmlTake(expected: "character")
         var scalarValue = value
 
         for _ in 1..<byteCount {
@@ -110,10 +106,11 @@ extension W3C.XML.Parse.Name {
                 throw .invalidName
             }
             scalarValue = (scalarValue << 6) | UInt32(cont.bitPattern & 0x3F)
-            bytes.append(try input.xmlTake(expected: "character"))
+            _ = try input.xmlTake(expected: "character")
         }
 
-        guard let scalar = Unicode.Scalar(scalarValue) else {
+        let least: UInt32 = byteCount == 2 ? 0x80 : byteCount == 3 ? 0x800 : 0x10000
+        guard scalarValue >= least, let scalar = Unicode.Scalar(scalarValue) else {
             throw .invalidName
         }
 

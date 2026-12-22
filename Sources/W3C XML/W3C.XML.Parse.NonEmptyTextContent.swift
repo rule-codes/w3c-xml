@@ -1,6 +1,5 @@
 import Cardinal
 public import Cursor
-import Machine
 import Parser
 public import W3C
 
@@ -22,7 +21,7 @@ extension W3C.XML.Parse.NonEmptyTextContent {
 
     @usableFromInline
     func parse(_ input: inout Input) throws(Failure) -> String {
-        var result: [Byte] = []
+        var result = ""
 
         while let byte = input.xmlPeek() {
             if byte == ASCII.Code.lessThanSign.byte {
@@ -31,14 +30,14 @@ extension W3C.XML.Parse.NonEmptyTextContent {
             } else if byte == ASCII.Code.ampersand.byte {
 
                 let resolved = try W3C.XML.Parse.Reference<Input>().parse(&input)
-                result.append(contentsOf: resolved.utf8.map(Byte.init(bitPattern:)))
+                result += resolved
             } else {
 
                 let text = W3C.XML.Parse.CharData<Input>().parse(&input)
                 if text.isEmpty {
                     break
                 }
-                result.append(contentsOf: text.utf8.map(Byte.init(bitPattern:)))
+                result += text
             }
         }
 
@@ -46,6 +45,6 @@ extension W3C.XML.Parse.NonEmptyTextContent {
             throw .expected("text content")
         }
 
-        return String(decoding: result, as: UTF8.self)
+        return result
     }
 }

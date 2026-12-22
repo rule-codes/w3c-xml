@@ -16,13 +16,12 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/w3c", branch: "main"),
-        .package(url: "https://github.com/rule-codes/machine", branch: "main"),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/cursor", branch: "main", traits: ["Collection"]),
         .package(
             url: "https://github.com/rule-codes/parser",
             branch: "main",
-            traits: ["Append", "CollectionLeaves", "IteratorLeaves", "Map", "Product", "Skip", "Collection", "Either", "Iterator", "Machine"]
+            traits: ["Append", "CollectionLeaves", "IteratorLeaves", "Map", "Product", "Skip", "Collection", "Either", "Iterator"]
         ),
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-3987", branch: "main"),
@@ -42,7 +41,6 @@ let package = Package(
             name: "W3C XML",
             dependencies: [
                 .product(name: "W3C", package: "w3c"),
-                .product(name: "Machine", package: "machine"),
                 .product(name: "Parser", package: "parser"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "IETF RFC 3987", package: "ietf-rfc-3987"),

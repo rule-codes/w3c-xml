@@ -1,6 +1,5 @@
 import Cardinal
 public import Cursor
-import Machine
 import Parser
 public import W3C
 

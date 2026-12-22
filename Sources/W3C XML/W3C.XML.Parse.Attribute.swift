@@ -45,21 +45,21 @@ extension W3C.XML.Parse.Attribute {
         }
         _ = input.next()
 
-        var bytes: [Byte] = []
+        var value = W3C.XML.Parse.TextBuffer()
 
         while let byte = input.xmlPeek() {
             if byte == quote {
                 _ = input.next()
-                return String(decoding: bytes, as: UTF8.self)
+                return value.finish()
             } else if byte == ASCII.Code.ampersand.byte {
 
                 let resolved = try W3C.XML.Parse.Reference<Input>().parse(&input)
-                bytes.append(contentsOf: resolved.utf8.map(Byte.init(bitPattern:)))
+                value.append(resolved)
             } else if byte == ASCII.Code.lessThanSign.byte {
 
                 throw .expected("valid attribute character (not <)")
             } else {
-                bytes.append(try input.xmlTake(expected: "character"))
+                value.append(try input.xmlTake(expected: "character"))
             }
         }
 

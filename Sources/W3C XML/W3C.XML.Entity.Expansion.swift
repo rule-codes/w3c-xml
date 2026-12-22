@@ -1,6 +1,5 @@
 import Byte
 import Cursor
-import Machine
 import Parser
 import W3C
 

@@ -48,4 +48,51 @@ struct `W3C.XML.Element Tests` {
             _ = try W3C.XML.fragment("<a><b/></a>", depth: 1)
         }
     }
+
+    @Test
+    func `nesting far past the call stack's room is parsed`() throws {
+        let depth = 9000
+        let xml = String(repeating: "<a>", count: depth) + String(repeating: "</a>", count: depth)
+        var element = try W3C.XML.fragment(xml)
+        var count = 1
+        while let child = element.children.first {
+            element = child
+            count += 1
+        }
+        #expect(count == depth)
+    }
+
+    @Test
+    func `the failure inside a child element is the one thrown`() {
+        #expect(throws: W3C.XML.Parse.Error.mismatchedTags(open: "b", close: "c")) {
+            _ = try W3C.XML.fragment("<a><b></c></a>")
+        }
+    }
+
+    @Test
+    func `a repeated attribute is refused however many stand before it`() {
+        for count in [1, 7, 8, 9, 20] {
+            let attributes = (0..<count).map { "a\($0)=\"\"" }.joined(separator: " ")
+            for repeated in ["a0", "a\(count - 1)"] {
+                #expect(throws: W3C.XML.Parse.Error.duplicateAttribute(name: repeated)) {
+                    _ = try W3C.XML.fragment("<t \(attributes) \(repeated)=\"\"/>")
+                }
+            }
+        }
+    }
+
+    @Test
+    func `names, values and text outside ASCII are read as they stand`() throws {
+        let element = try W3C.XML.fragment("<é ü=\"naïve ü\">Grüße, 世界 &amp; ]] 😀</é>")
+        #expect(element.name == "é")
+        #expect(element.attributes.map(\.value) == ["naïve ü"])
+        #expect(element.textContent == "Grüße, 世界 & ]] 😀")
+    }
+
+    @Test
+    func `an overlong form is not a name`() {
+        #expect(throws: W3C.XML.Parse.Error.self) {
+            _ = try W3C.XML.parse([0x3C, 0xC1, 0xA1, 0x2F, 0x3E] as [UInt8])
+        }
+    }
 }

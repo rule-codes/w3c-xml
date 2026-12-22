@@ -19,7 +19,7 @@ extension W3C.XML.Parse.CharData {
 
     @inlinable
     public func parse(_ input: inout Input) -> Output {
-        var bytes: [Byte] = []
+        var text = W3C.XML.Parse.TextBuffer()
 
         while let byte = input.xmlPeek() {
 
@@ -39,18 +39,18 @@ extension W3C.XML.Parse.CharData {
                         break
                     }
 
-                    bytes.append(ASCII.Code.rightBracket.byte)
-                    bytes.append(ASCII.Code.rightBracket.byte)
+                    text.append(ASCII.Code.rightBracket.byte)
+                    text.append(ASCII.Code.rightBracket.byte)
                     continue
                 }
 
-                bytes.append(ASCII.Code.rightBracket.byte)
+                text.append(ASCII.Code.rightBracket.byte)
                 continue
             }
-            bytes.append(byte)
+            text.append(byte)
             _ = input.next()
         }
 
-        return String(decoding: bytes, as: UTF8.self)
+        return text.finish()
     }
 }

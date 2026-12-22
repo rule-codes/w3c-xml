@@ -1,6 +1,5 @@
 import Cardinal
 public import Cursor
-import Machine
 import Parser
 public import W3C
 
@@ -32,7 +31,7 @@ extension W3C.XML.Parse.Start {
 
         var attributes: [W3C.XML.Attribute] = []
         var namespaces: [W3C.XML.Namespace] = []
-        var seenAttributes: Swift::Set<String> = Swift::Set()
+        var seenAttributes: Swift::Set<String>?
 
         while true {
             W3C.XML.Parse.Whitespace<Input>().parse(&input)
@@ -79,10 +78,17 @@ extension W3C.XML.Parse.Start {
                 namespaces.append(namespace)
             } else {
 
-                guard !seenAttributes.contains(attr.name.qualified) else {
+                let isDuplicate =
+                    seenAttributes?.contains(attr.name.qualified)
+                    ?? attributes.contains { $0.name.qualified == attr.name.qualified }
+                guard !isDuplicate else {
                     throw .duplicateAttribute(name: attr.name.qualified)
                 }
-                seenAttributes.insert(attr.name.qualified)
+                seenAttributes?.insert(attr.name.qualified)
+                if seenAttributes == nil, attributes.count == 8 {
+                    seenAttributes = Swift::Set(attributes.map(\.name.qualified))
+                    seenAttributes?.insert(attr.name.qualified)
+                }
                 attributes.append(attr)
             }
         }

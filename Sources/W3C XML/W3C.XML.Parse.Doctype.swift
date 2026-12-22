@@ -1,7 +1,6 @@
 import ASCII
 import Byte
 public import Cursor
-import Machine
 import Parser
 public import W3C
 
