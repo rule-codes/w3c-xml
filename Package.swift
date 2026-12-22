@@ -20,10 +20,6 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/cursor", branch: "main", traits: ["Collection"]),
         .package(
-            url: "https://github.com/rule-codes/standard-library-extensions",
-            branch: "main"
-        ),
-        .package(
             url: "https://github.com/rule-codes/parser",
             branch: "main",
             traits: ["Append", "CollectionLeaves", "IteratorLeaves", "Map", "Product", "Skip", "Collection", "Either", "Iterator", "Machine"]
@@ -47,10 +43,6 @@ let package = Package(
             dependencies: [
                 .product(name: "W3C", package: "w3c"),
                 .product(name: "Machine", package: "machine"),
-                .product(
-                    name: "Standard Library Extensions",
-                    package: "standard-library-extensions"
-                ),
                 .product(name: "Parser", package: "parser"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "IETF RFC 3987", package: "ietf-rfc-3987"),
