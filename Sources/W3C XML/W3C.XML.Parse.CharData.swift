@@ -39,13 +39,8 @@ extension W3C.XML.Parse.CharData {
                         break
                     }
 
-                    text.append(ASCII.Code.rightBracket.byte)
-                    text.append(ASCII.Code.rightBracket.byte)
-                    continue
                 }
-
-                text.append(ASCII.Code.rightBracket.byte)
-                continue
+                input.seek(to: saved)
             }
             text.append(byte)
             _ = input.next()

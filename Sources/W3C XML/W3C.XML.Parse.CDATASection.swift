@@ -25,31 +25,13 @@ extension W3C.XML.Parse.CDATASection {
         var bytes: [Byte] = []
 
         while true {
-            guard let byte = input.xmlPeek() else {
-                throw .unexpectedEndOfInput(expected: "]]>")
+            let byte = try input.xmlTake(expected: "]]>")
+            if byte == ASCII.Code.greaterThanSign.byte,
+                bytes.suffix(2).elementsEqual([ASCII.Code.rightBracket.byte, ASCII.Code.rightBracket.byte])
+            {
+                return String(decoding: bytes.dropLast(2), as: UTF8.self)
             }
-
-            if byte == ASCII.Code.rightBracket.byte {
-                _ = input.next()
-                guard let next = input.xmlPeek() else {
-                    throw .unexpectedEndOfInput(expected: "]]>")
-                }
-                if next == ASCII.Code.rightBracket.byte {
-                    _ = input.next()
-                    if input.xmlPeek() == ASCII.Code.greaterThanSign.byte {
-                        _ = input.next()
-                        return String(decoding: bytes, as: UTF8.self)
-                    }
-
-                    bytes.append(ASCII.Code.rightBracket.byte)
-                    bytes.append(ASCII.Code.rightBracket.byte)
-                    continue
-                }
-
-                bytes.append(ASCII.Code.rightBracket.byte)
-                continue
-            }
-            bytes.append(try input.xmlTake(expected: "character"))
+            bytes.append(byte)
         }
     }
 }

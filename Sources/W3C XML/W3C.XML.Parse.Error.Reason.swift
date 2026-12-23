@@ -33,6 +33,16 @@ extension W3C.XML.Parse.Error {
         case entityDepthExceeded(limit: Int)
 
         case entityExpansionExceeded(limit: Int)
+
+        case unsupportedEncoding(String)
+
+        case encodingMismatch(stated: String, found: W3C.XML.Encoding)
+
+        case invalidBytes(W3C.XML.Encoding)
+
+        case forbiddenCharacter(Unicode.Scalar)
+
+        case whitespaceBeforeDeclaration
     }
 }
 
@@ -83,6 +93,21 @@ extension W3C.XML.Parse.Error.Reason: CustomStringConvertible {
 
         case .entityExpansionExceeded(let limit):
             return "Entity expansion exceeds \(limit) bytes"
+
+        case .unsupportedEncoding(let name):
+            return "Encoding is not supported: \(name)"
+
+        case .encodingMismatch(let stated, let found):
+            return "Encoding is stated as \(stated) but the bytes are \(found)"
+
+        case .invalidBytes(let encoding):
+            return "Bytes are invalid in \(encoding)"
+
+        case .forbiddenCharacter(let scalar):
+            return "Character is not allowed in XML: U+\(String(scalar.value, radix: 16, uppercase: true))"
+
+        case .whitespaceBeforeDeclaration:
+            return "White space before the XML declaration"
         }
     }
 }

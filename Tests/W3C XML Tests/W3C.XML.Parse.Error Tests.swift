@@ -115,13 +115,13 @@ extension `W3C.XML.Parse.Error Tests` {
         }
 
         @Test
-        func `the offset counts from the start of the input, a byte order mark included`() {
+        func `the offset counts a byte order mark and the column does not`() {
             var input = [Byte](utf8: "<x/>\u{FEFF}<a>\né</b>").dropFirst(4)
             let error = #expect(throws: W3C.XML.Parse.Error.self) {
                 _ = try W3C.XML.Document.Parser().parse(&input)
             }
             #expect(error?.position == position(9, line: 2, column: 3))
-            #expect(error?.opening == position(3, line: 1, column: 4))
+            #expect(error?.opening == position(3, line: 1, column: 1))
         }
 
         @Test
@@ -129,7 +129,7 @@ extension `W3C.XML.Parse.Error Tests` {
             let error = #expect(throws: W3C.XML.Parse.Error.self) {
                 _ = try W3C.XML.Document([0x3C, 0xE2, 0x82, 0x3E] as [UInt8])
             }
-            #expect(error?.reason == .invalidName)
+            #expect(error?.reason == .invalidBytes(.utf8))
             #expect(error?.position == position(1, line: 1, column: 2))
         }
     }

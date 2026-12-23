@@ -7,12 +7,17 @@ extension W3C.XML.Parse {
 
     static func element(
         _ input: inout ArraySlice<Byte>,
-        depth: Int
+        depth: Int,
+        declarations: W3C.XML.Entity.Declarations = W3C.XML.Entity.Declarations(),
+        limits: W3C.XML.Entity.Limits = W3C.XML.Entity.Limits()
     ) throws(Fault) -> W3C.XML.Element {
         guard depth > 0 else { throw Fault(reason: .depthExceeded(limit: depth), offset: input.startIndex) }
 
         var opening = input.startIndex
-        var start = try Start<ArraySlice<Byte>>().parse(locating: &input)
+        let tag = Start<ArraySlice<Byte>>(attributes: declarations.attributes)
+        var expandedBytes = declarations.expandedBytes
+        var start = try tag.parse(locating: &input)
+        try start.count(into: &expandedBytes, limit: limits.expandedBytes, at: opening)
         var content: [W3C.XML.Content] = []
         var parents: [(start: StartTagOutput, opening: Int, content: [W3C.XML.Content])] = []
 
@@ -52,7 +57,8 @@ extension W3C.XML.Parse {
                     }
                     parents.append((start, opening, content))
                     opening = input.startIndex
-                    start = try Start<ArraySlice<Byte>>().parse(locating: &input)
+                    start = try tag.parse(locating: &input)
+                    try start.count(into: &expandedBytes, limit: limits.expandedBytes, at: opening)
                     content = []
                     continue
                 }

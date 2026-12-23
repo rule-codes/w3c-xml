@@ -9,8 +9,11 @@ extension W3C.XML.Parse {
     struct Start<Input: Cursor.`Protocol`>: Parser::Parsing, Sendable
     where Input: Sendable, Input.Element == Byte, Input.Failure == Never {
 
-        @usableFromInline
-        init() {}
+        let attributes: [String: W3C.XML.Attribute.Declarations]
+
+        init(attributes: [String: W3C.XML.Attribute.Declarations] = [:]) {
+            self.attributes = attributes
+        }
     }
 }
 
@@ -29,9 +32,8 @@ extension W3C.XML.Parse.Start {
 
         let name = try W3C.XML.Parse.Name<Input>().parse(&input)
 
-        var attributes: [W3C.XML.Attribute] = []
-        var namespaces: [W3C.XML.Namespace] = []
-        var seenAttributes: Swift::Set<String>?
+        let declared = attributes.isEmpty ? nil : attributes[name.qualified]
+        var output = Output(name: name)
 
         while true {
             W3C.XML.Parse.Whitespace<Input>().parse(&input)
@@ -40,60 +42,28 @@ extension W3C.XML.Parse.Start {
                 throw .unexpectedEndOfInput(expected: "> or />")
             }
 
-            if byte == ASCII.Code.greaterThanSign.byte {
+            if byte == ASCII.Code.greaterThanSign.byte || byte == ASCII.Code.solidus.byte {
                 _ = input.next()
-                return W3C.XML.Parse.StartTagOutput(
-                    name: name,
-                    attributes: attributes,
-                    namespaces: namespaces,
-                    isEmpty: false
-                )
-            }
-
-            if byte == ASCII.Code.solidus.byte {
-                _ = input.next()
-                guard input.xmlPeek() == ASCII.Code.greaterThanSign.byte else {
-                    throw .expected(">")
+                if byte == ASCII.Code.solidus.byte {
+                    guard input.xmlPeek() == ASCII.Code.greaterThanSign.byte else {
+                        throw .expected(">")
+                    }
+                    _ = input.next()
+                    output.isEmpty = true
                 }
-                _ = input.next()
-                return W3C.XML.Parse.StartTagOutput(
-                    name: name,
-                    attributes: attributes,
-                    namespaces: namespaces,
-                    isEmpty: true
-                )
+                if let declared {
+                    try output.complete(with: declared.defaults)
+                }
+                return output
             }
 
             let start = input.checkpoint
-            let attr = try W3C.XML.Parse.Attribute<Input>().parse(&input)
-
-            if attr.name.qualified == "xmlns" {
-                guard let namespace = W3C.XML.Namespace.declared(prefix: nil, value: attr.value) else {
-                    input.seek(to: start)
-                    throw .invalidNamespaceName(attr.value)
-                }
-                namespaces.append(namespace)
-            } else if attr.name.prefix == "xmlns" {
-                guard let namespace = W3C.XML.Namespace.declared(prefix: attr.name.local, value: attr.value) else {
-                    input.seek(to: start)
-                    throw .invalidNamespaceName(attr.value)
-                }
-                namespaces.append(namespace)
-            } else {
-
-                let isDuplicate =
-                    seenAttributes?.contains(attr.name.qualified)
-                    ?? attributes.contains { $0.name.qualified == attr.name.qualified }
-                guard !isDuplicate else {
-                    input.seek(to: start)
-                    throw .duplicateAttribute(name: attr.name.qualified)
-                }
-                seenAttributes?.insert(attr.name.qualified)
-                if seenAttributes == nil, attributes.count == 8 {
-                    seenAttributes = Swift::Set(attributes.map(\.name.qualified))
-                    seenAttributes?.insert(attr.name.qualified)
-                }
-                attributes.append(attr)
+            let attribute = try W3C.XML.Parse.Attribute<Input>().parse(&input)
+            do throws(Failure) {
+                try output.append(declared?.normalized(attribute) ?? attribute)
+            } catch {
+                input.seek(to: start)
+                throw error
             }
         }
     }

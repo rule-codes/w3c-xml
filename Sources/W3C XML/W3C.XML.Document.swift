@@ -42,16 +42,17 @@ extension W3C.XML.Document {
         limits: W3C.XML.Entity.Limits = W3C.XML.Entity.Limits()
     ) throws(W3C.XML.Parse.Error) {
         var input = ArraySlice([Byte](utf8: String(string)))
-        self = try Parser(depth: depth, limits: limits).parse(&input)
+        self = try Parser(depth: depth, limits: limits, encoding: .utf8).parse(&input)
     }
 
     public init<Bytes>(
         _ bytes: Bytes,
         depth: Cardinal = 10000,
-        limits: W3C.XML.Entity.Limits = W3C.XML.Entity.Limits()
+        limits: W3C.XML.Entity.Limits = W3C.XML.Entity.Limits(),
+        encoding: W3C.XML.Encoding? = nil
     ) throws(W3C.XML.Parse.Error)
     where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
         var input = ArraySlice([Byte](bitPatterns: bytes))
-        self = try Parser(depth: depth, limits: limits).parse(&input)
+        self = try Parser(depth: depth, limits: limits, encoding: encoding).parse(&input)
     }
 }

@@ -71,7 +71,7 @@ extension W3C.XML.Encoder {
 
         if let encoding = decl.encoding {
             buffer.append(contentsOf: " encoding=\"".utf8)
-            buffer.append(contentsOf: encoding.utf8)
+            buffer.append(contentsOf: (encoding.lowercased() == "utf-8" ? encoding : "UTF-8").utf8)
             buffer.append(ASCII.Code.quotationMark.byte.underlying)
         }
 
@@ -281,6 +281,9 @@ extension W3C.XML.Encoder {
 
             case UInt8.ascii.greaterThanSign:
                 buffer.append(contentsOf: "&gt;".utf8)
+
+            case 0x0D:
+                buffer.append(contentsOf: "&#13;".utf8)
 
             case UInt8.ascii.quotationMark where options.escapeQuotesInText:
                 buffer.append(contentsOf: "&quot;".utf8)

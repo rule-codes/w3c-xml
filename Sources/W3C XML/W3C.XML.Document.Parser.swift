@@ -13,12 +13,16 @@ extension W3C.XML.Document {
 
         public var limits: W3C.XML.Entity.Limits
 
+        public var encoding: W3C.XML.Encoding?
+
         public init(
             depth: Cardinal = 10000,
-            limits: W3C.XML.Entity.Limits = W3C.XML.Entity.Limits()
+            limits: W3C.XML.Entity.Limits = W3C.XML.Entity.Limits(),
+            encoding: W3C.XML.Encoding? = nil
         ) {
             self.depth = depth
             self.limits = limits
+            self.encoding = encoding
         }
     }
 }
@@ -41,13 +45,17 @@ extension W3C.XML.Document.Parser: Parsing {
 
     private func document(_ source: inout W3C.XML.Parse.Source) throws(W3C.XML.Parse.Fault) -> W3C.XML.Document {
         let levels = Int(clamping: depth)
-        var markup = source.input
-        _ = markup.xmlSkipByteOrderMark()
-        W3C.XML.Parse.Whitespace<ArraySlice<Byte>>().parse(&markup)
+        try source.read(as: encoding)
+        var markup = source.text
 
         var declaration: W3C.XML.Declaration?
-        if startsWithDeclaration(markup) {
+        if W3C.XML.Declaration.opens(markup) {
             declaration = try W3C.XML.Parse.XMLDeclaration<ArraySlice<Byte>>().parse(locating: &markup)
+        } else {
+            W3C.XML.Parse.Whitespace<ArraySlice<Byte>>().parse(&markup)
+            guard !W3C.XML.Declaration.opens(markup) else {
+                throw W3C.XML.Parse.Fault(reason: .whitespaceBeforeDeclaration, offset: markup.startIndex)
+            }
         }
 
         var doctype: W3C.XML.Doctype?
@@ -83,16 +91,19 @@ extension W3C.XML.Document.Parser: Parsing {
             }
         }
 
+        var declarations = W3C.XML.Entity.Declarations()
         if let subset {
-            var written = source.input
+            var written = source.text
             written.seek(to: subset.end)
             let end = written.startIndex
             written.seek(to: subset.start)
             written = written[..<end]
-            let declarations: W3C.XML.Entity.Declarations
             do throws(W3C.XML.Parse.Fault) {
-                declarations = try W3C.XML.Entity.Declarations(
-                    subset: ArraySlice(written.map(\.bitPattern))
+                try declarations.read(
+                    ArraySlice(written.map(\.bitPattern)),
+                    isStandalone: declaration?.standalone == true,
+                    limits: limits,
+                    depth: levels
                 )
             } catch {
                 throw W3C.XML.Parse.Fault(reason: error.reason, offset: written.startIndex + error.offset)
@@ -112,10 +123,11 @@ extension W3C.XML.Document.Parser: Parsing {
                 }
                 source.expand(from: start, expansion.inclusions)
                 markup = ArraySlice(expanded.map(Byte.init(bitPattern:)))
+                declarations.expandedBytes = expansion.expandedBytes
             }
         }
 
-        let root = try W3C.XML.Parse.element(&markup, depth: levels)
+        let root = try W3C.XML.Parse.element(&markup, depth: levels, declarations: declarations, limits: limits)
 
         var epilogue: [W3C.XML.Content] = []
         while true {
@@ -144,11 +156,5 @@ extension W3C.XML.Document.Parser: Parsing {
             prologue: prologue,
             epilogue: epilogue
         )
-    }
-
-    private func startsWithDeclaration(_ markup: Input) -> Bool {
-        let opening = "<?xml".utf8
-        guard markup.lazy.map(\.bitPattern).starts(with: opening) else { return false }
-        return markup.dropFirst(opening.count).first.map { W3C.XML.isWhitespace($0) } ?? false
     }
 }

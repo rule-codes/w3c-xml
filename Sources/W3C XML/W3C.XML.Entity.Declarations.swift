@@ -9,26 +9,47 @@ extension W3C.XML.Entity {
 
         var external: Swift::Set<String> = []
 
-        init(subset bytes: ArraySlice<UInt8>) throws(W3C.XML.Parse.Fault) {
-            var index = bytes.startIndex
+        var attributes: [String: W3C.XML.Attribute.Declarations] = [:]
 
-            while index < bytes.endIndex {
-                let byte = bytes[index]
-                if Self.isSpace(byte) {
-                    index += 1
-                } else if Self.starts(bytes, at: index, with: "<!--") {
-                    index = try Self.end(of: "-->", in: bytes, from: index + 4)
-                } else if Self.starts(bytes, at: index, with: "<?") {
-                    index = try Self.end(of: "?>", in: bytes, from: index + 2)
-                } else if byte == UInt8(ascii: "%") {
-                    return
-                } else if Self.starts(bytes, at: index, with: "<!ENTITY") {
-                    index = try declareEntity(bytes, from: index + 8)
-                } else if Self.starts(bytes, at: index, with: "<!") {
-                    index = try Self.skipDeclaration(bytes, from: index + 2)
-                } else {
-                    throw W3C.XML.Parse.Fault(reason: .expected("markup declaration in the internal subset"), offset: index)
+        var expandedBytes = 0
+    }
+}
+
+extension W3C.XML.Entity.Declarations {
+
+    mutating func read(
+        _ bytes: ArraySlice<UInt8>,
+        isStandalone: Bool,
+        limits: W3C.XML.Entity.Limits,
+        depth: Int
+    ) throws(W3C.XML.Parse.Fault) {
+        var index = bytes.startIndex
+
+        while index < bytes.endIndex {
+            let byte = bytes[index]
+            if Self.isSpace(byte) {
+                index += 1
+            } else if Self.starts(bytes, at: index, with: "<!--") {
+                index = try Self.end(of: "-->", in: bytes, from: index + 4)
+            } else if Self.starts(bytes, at: index, with: "<?") {
+                index = try Self.end(of: "?>", in: bytes, from: index + 2)
+            } else if byte == UInt8(ascii: "%") {
+                let (_, end) = try Self.name(bytes, from: index + 1)
+                guard end < bytes.endIndex, bytes[end] == UInt8(ascii: ";") else {
+                    throw W3C.XML.Parse.Fault(reason: .expected(";"), offset: end)
                 }
+                guard isStandalone else { return }
+                index = end + 1
+            } else if Self.starts(bytes, at: index, with: "<!ENTITY") {
+                index = try declareEntity(bytes, from: index + 8)
+            } else if Self.starts(bytes, at: index, with: "<!ATTLIST") {
+                index = try declareAttributes(bytes, from: index + 9, limits: limits, depth: depth)
+            } else if Self.starts(bytes, at: index, with: "<!ELEMENT")
+                || Self.starts(bytes, at: index, with: "<!NOTATION")
+            {
+                index = try Self.skipDeclaration(bytes, from: index + 2)
+            } else {
+                throw W3C.XML.Parse.Fault(reason: .expected("markup declaration in the internal subset"), offset: index)
             }
         }
     }

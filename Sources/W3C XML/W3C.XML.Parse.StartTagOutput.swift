@@ -7,22 +7,65 @@ extension W3C.XML.Parse {
 
     @usableFromInline
     struct StartTagOutput: Sendable {
-        @usableFromInline let name: W3C.XML.Name
-        @usableFromInline let attributes: [W3C.XML.Attribute]
-        @usableFromInline let namespaces: [W3C.XML.Namespace]
-        @usableFromInline let isEmpty: Bool
+        let name: W3C.XML.Name
+        private(set) var attributes: [W3C.XML.Attribute] = []
+        private(set) var namespaces: [W3C.XML.Namespace] = []
+        var isEmpty = false
+        private var seen: Swift::Set<String>?
+        private var defaultedBytes = 0
 
-        @usableFromInline
-        init(
-            name: W3C.XML.Name,
-            attributes: [W3C.XML.Attribute],
-            namespaces: [W3C.XML.Namespace],
-            isEmpty: Bool
-        ) {
+        init(name: W3C.XML.Name) {
             self.name = name
-            self.attributes = attributes
-            self.namespaces = namespaces
-            self.isEmpty = isEmpty
         }
+    }
+}
+
+extension W3C.XML.Parse.StartTagOutput {
+
+    mutating func append(_ attribute: W3C.XML.Attribute) throws(W3C.XML.Parse.Error.Reason) {
+        let name = attribute.name.qualified
+        if name == "xmlns" || attribute.name.prefix == "xmlns" {
+            let prefix = name == "xmlns" ? nil : attribute.name.local
+            guard let namespace = W3C.XML.Namespace.declared(prefix: prefix, value: attribute.value) else {
+                throw .invalidNamespaceName(attribute.value)
+            }
+            namespaces.append(namespace)
+            return
+        }
+
+        guard !contains(attribute.name) else {
+            throw .duplicateAttribute(name: name)
+        }
+        if seen == nil, attributes.count == 8 {
+            seen = Swift::Set(attributes.map(\.name.qualified))
+        }
+        seen?.insert(name)
+        attributes.append(attribute)
+    }
+
+    mutating func complete(with defaults: [W3C.XML.Attribute]) throws(W3C.XML.Parse.Error.Reason) {
+        for attribute in defaults where !contains(attribute.name) {
+            try append(attribute)
+            defaultedBytes += attribute.name.qualified.utf8.count + attribute.value.utf8.count
+        }
+        seen = nil
+    }
+
+    func count(into expandedBytes: inout Int, limit: Int, at offset: Int) throws(W3C.XML.Parse.Fault) {
+        expandedBytes += defaultedBytes
+        guard expandedBytes <= limit else {
+            throw W3C.XML.Parse.Fault(reason: .entityExpansionExceeded(limit: limit), offset: offset)
+        }
+    }
+
+    private func contains(_ name: W3C.XML.Name) -> Bool {
+        let qualified = name.qualified
+        if qualified == "xmlns" {
+            return namespaces.contains { $0.prefix == nil }
+        }
+        if name.prefix == "xmlns" {
+            return namespaces.contains { $0.prefix == name.local }
+        }
+        return seen?.contains(qualified) ?? attributes.contains { $0.name.qualified == qualified }
     }
 }

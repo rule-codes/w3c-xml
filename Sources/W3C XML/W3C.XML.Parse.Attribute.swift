@@ -58,6 +58,9 @@ extension W3C.XML.Parse.Attribute {
             } else if byte == ASCII.Code.lessThanSign.byte {
 
                 throw .expected("valid attribute character (not <)")
+            } else if W3C.XML.isWhitespace(byte) {
+                _ = input.next()
+                value.append(ASCII.Code.sp.byte)
             } else {
                 value.append(try input.xmlTake(expected: "character"))
             }

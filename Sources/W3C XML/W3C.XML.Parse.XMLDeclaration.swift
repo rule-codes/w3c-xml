@@ -47,17 +47,21 @@ extension W3C.XML.Parse.XMLDeclaration {
         }
 
         var encoding: String? = nil
-        W3C.XML.Parse.Whitespace<Input>().parse(&input)
-        if matchLiteral(&input, "encoding") {
+        if try matchSeparated(&input, "encoding") {
             W3C.XML.Parse.Whitespace<Input>().parse(&input)
             try W3C.XML.Parse.expectLiteral(&input, "=")
             W3C.XML.Parse.Whitespace<Input>().parse(&input)
-            encoding = try parseQuotedValue(&input)
+            let nameStart = input.checkpoint
+            let name = try parseQuotedValue(&input)
+            guard isEncodingName(name) else {
+                input.seek(to: nameStart)
+                throw .expected("encoding name")
+            }
+            encoding = name
         }
 
         var standalone: Bool? = nil
-        W3C.XML.Parse.Whitespace<Input>().parse(&input)
-        if matchLiteral(&input, "standalone") {
+        if try matchSeparated(&input, "standalone") {
             W3C.XML.Parse.Whitespace<Input>().parse(&input)
             try W3C.XML.Parse.expectLiteral(&input, "=")
             W3C.XML.Parse.Whitespace<Input>().parse(&input)
@@ -103,6 +107,29 @@ extension W3C.XML.Parse.XMLDeclaration {
         _ = input.next()
 
         return String(decoding: bytes, as: UTF8.self)
+    }
+
+    @inlinable
+    package func matchSeparated(_ input: inout Input, _ string: StaticString) throws(Failure) -> Bool {
+        let saved = input.checkpoint
+        let isSeparated = input.xmlPeek().map { W3C.XML.isWhitespace($0) } ?? false
+        W3C.XML.Parse.Whitespace<Input>().parse(&input)
+        guard matchLiteral(&input, string) else {
+            input.seek(to: saved)
+            return false
+        }
+        guard isSeparated else { throw .expected("whitespace") }
+        return true
+    }
+
+    @inlinable
+    package func isEncodingName(_ name: String) -> Bool {
+        let letters = name.utf8.map { Byte(bitPattern: $0) }
+        guard let first = letters.first, first != ASCII.Code.colon.byte, first != ASCII.Code.underline.byte else {
+            return false
+        }
+        return W3C.XML.isASCIINameStartChar(first)
+            && letters.allSatisfy { W3C.XML.isASCIINameChar($0) && $0 != ASCII.Code.colon.byte }
     }
 
     @inlinable

@@ -9,11 +9,12 @@ extension W3C.XML {
         _ string: String,
         depth: Cardinal = 10000
     ) throws(Parse.Error) -> Element {
-        var input = ArraySlice([Byte](utf8: String(string)))
-        let source = Parse.Source(input)
-        Parse.Whitespace<ArraySlice<Byte>>().parse(&input)
+        var source = Parse.Source(ArraySlice([Byte](utf8: String(string))))
 
         do throws(Parse.Fault) {
+            try source.read(as: .utf8)
+            var input = source.text
+            Parse.Whitespace<ArraySlice<Byte>>().parse(&input)
             return try Parse.element(&input, depth: Int(clamping: depth))
         } catch {
             throw source.error(error)

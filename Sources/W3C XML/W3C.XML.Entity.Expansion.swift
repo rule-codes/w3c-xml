@@ -187,7 +187,7 @@ extension W3C.XML.Entity.Expansion {
         var input = ArraySlice(wrapped)
 
         do throws(W3C.XML.Parse.Fault) {
-            _ = try W3C.XML.Parse.element(&input, depth: depth)
+            _ = try W3C.XML.Parse.element(&input, depth: depth, declarations: declarations, limits: limits)
         } catch {
             throw error.reason
         }
