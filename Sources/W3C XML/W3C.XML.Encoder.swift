@@ -173,7 +173,7 @@ extension W3C.XML.Encoder {
             buffer.append(ASCII.Code.quotationMark.byte.underlying)
         }
 
-        if element.content.isEmpty {
+        if element.content.isEmpty, options.emptyElementForm == .selfClosing {
 
             buffer.append(ASCII.Code.solidus.byte.underlying)
             buffer.append(ASCII.Code.greaterThanSign.byte.underlying)

@@ -14,18 +14,22 @@ extension W3C.XML {
 
         public var escapeQuotesInText: Bool
 
+        public var emptyElementForm: EmptyElementForm
+
         public init(
             prettyPrint: Bool = false,
             indent: String = "  ",
             includeDeclaration: Bool = true,
             escapeApostrophe: Bool = false,
-            escapeQuotesInText: Bool = false
+            escapeQuotesInText: Bool = false,
+            emptyElementForm: EmptyElementForm = .selfClosing
         ) {
             self.prettyPrint = prettyPrint
             self.indent = indent
             self.includeDeclaration = includeDeclaration
             self.escapeApostrophe = escapeApostrophe
             self.escapeQuotesInText = escapeQuotesInText
+            self.emptyElementForm = emptyElementForm
         }
     }
 }
