@@ -1,5 +1,6 @@
 import ASCII
 import Byte
+import Cursor
 import W3C
 
 extension W3C.XML.Parse {
