@@ -9,31 +9,31 @@ extension `W3C.XML.Entity Tests` {
     struct `Internal entity declarations` {
         @Test
         func `an internal entity is included in content`() throws {
-            let doc = try W3C.XML.parse(#"<!DOCTYPE a [<!ENTITY name "World">]><a>Hello &name;!</a>"#)
+            let doc = try W3C.XML.Document(#"<!DOCTYPE a [<!ENTITY name "World">]><a>Hello &name;!</a>"#)
             #expect(doc.root.textContent == "Hello World!")
         }
 
         @Test
         func `an internal entity is included in an attribute value as data`() throws {
-            let doc = try W3C.XML.parse(#"<!DOCTYPE a [<!ENTITY q 'say "hi"'>]><a t="&q;"/>"#)
+            let doc = try W3C.XML.Document(#"<!DOCTYPE a [<!ENTITY q 'say "hi"'>]><a t="&q;"/>"#)
             #expect(doc.root.attribute("t") == #"say "hi""#)
         }
 
         @Test
         func `markup in replacement text becomes elements`() throws {
-            let doc = try W3C.XML.parse(#"<!DOCTYPE a [<!ENTITY b "<b>bold</b>">]><a>&b;</a>"#)
+            let doc = try W3C.XML.Document(#"<!DOCTYPE a [<!ENTITY b "<b>bold</b>">]><a>&b;</a>"#)
             #expect(doc.root.child("b")?.textContent == "bold")
         }
 
         @Test
         func `nested references and character references expand`() throws {
-            let doc = try W3C.XML.parse(#"<!DOCTYPE a [<!ENTITY x "&#233;"><!ENTITY y "&x;&x;">]><a>&y;</a>"#)
+            let doc = try W3C.XML.Document(#"<!DOCTYPE a [<!ENTITY x "&#233;"><!ENTITY y "&x;&x;">]><a>&y;</a>"#)
             #expect(doc.root.textContent == "éé")
         }
 
         @Test
         func `the XML 1.0 appendix D example expands as specified`() throws {
-            let doc = try W3C.XML.parse(
+            let doc = try W3C.XML.Document(
                 """
                 <!DOCTYPE a [<!ENTITY example "<p>An ampersand (&#38;#38;) may be escaped
                 numerically (&#38;#38;#38;) or with a general entity
@@ -48,19 +48,19 @@ extension `W3C.XML.Entity Tests` {
 
         @Test
         func `the first declaration of an entity is binding`() throws {
-            let doc = try W3C.XML.parse(#"<!DOCTYPE a [<!ENTITY e "first"><!ENTITY e "second">]><a>&e;</a>"#)
+            let doc = try W3C.XML.Document(#"<!DOCTYPE a [<!ENTITY e "first"><!ENTITY e "second">]><a>&e;</a>"#)
             #expect(doc.root.textContent == "first")
         }
 
         @Test
         func `references in CDATA and comments are not expanded`() throws {
-            let doc = try W3C.XML.parse(#"<!DOCTYPE a [<!ENTITY e "x">]><a><![CDATA[&e;]]><!--&e;--></a>"#)
+            let doc = try W3C.XML.Document(#"<!DOCTYPE a [<!ENTITY e "x">]><a><![CDATA[&e;]]><!--&e;--></a>"#)
             #expect(doc.root.content == [.cdata("&e;"), .comment("&e;")])
         }
 
         @Test
         func `the same document parses from bytes`() throws {
-            let doc = try W3C.XML.parse(Array(#"<!DOCTYPE a [<!ENTITY e "é">]><a>&e;</a>"#.utf8))
+            let doc = try W3C.XML.Document(Array(#"<!DOCTYPE a [<!ENTITY e "é">]><a>&e;</a>"#.utf8))
             #expect(doc.root.textContent == "é")
         }
     }
@@ -70,30 +70,30 @@ extension `W3C.XML.Entity Tests` {
         @Test
         func `an undeclared entity is still unknown`() {
             #expect(throws: W3C.XML.Parse.Error.unknownEntity("other")) {
-                _ = try W3C.XML.parse(#"<!DOCTYPE a [<!ENTITY e "x">]><a>&other;</a>"#)
+                _ = try W3C.XML.Document(#"<!DOCTYPE a [<!ENTITY e "x">]><a>&other;</a>"#)
             }
         }
 
         @Test
         func `an undeclared entity in a nested element is still unknown`() {
             #expect(throws: W3C.XML.Parse.Error.unknownEntity("other")) {
-                _ = try W3C.XML.parse(#"<!DOCTYPE a [<!ENTITY e "x">]><a><b>text &other;</b></a>"#)
+                _ = try W3C.XML.Document(#"<!DOCTYPE a [<!ENTITY e "x">]><a><b>text &other;</b></a>"#)
             }
         }
 
         @Test
         func `a recursive entity is refused`() {
             #expect(throws: W3C.XML.Parse.Error.recursiveEntity("a")) {
-                _ = try W3C.XML.parse(#"<!DOCTYPE r [<!ENTITY a "&b;"><!ENTITY b "&a;">]><r>&a;</r>"#)
+                _ = try W3C.XML.Document(#"<!DOCTYPE r [<!ENTITY a "&b;"><!ENTITY b "&a;">]><r>&a;</r>"#)
             }
         }
 
         @Test
         func `nesting deeper than the limit is refused`() {
             #expect(throws: W3C.XML.Parse.Error.entityDepthExceeded(limit: 2)) {
-                _ = try W3C.XML.parse(
+                _ = try W3C.XML.Document(
                     #"<!DOCTYPE r [<!ENTITY e1 "&e2;"><!ENTITY e2 "&e3;"><!ENTITY e3 "x">]><r>&e1;</r>"#,
-                    entityLimits: {
+                    limits: {
                         var limits = W3C.XML.Entity.Limits()
                         limits.depth = 2
                         return limits
@@ -119,9 +119,9 @@ extension `W3C.XML.Entity Tests` {
                 ]><r>&l9;</r>
                 """
             #expect(throws: W3C.XML.Parse.Error.entityExpansionExceeded(limit: 10_000)) {
-                _ = try W3C.XML.parse(
+                _ = try W3C.XML.Document(
                     document,
-                    entityLimits: {
+                    limits: {
                         var limits = W3C.XML.Entity.Limits()
                         limits.expandedBytes = 10_000
                         return limits
@@ -133,23 +133,23 @@ extension `W3C.XML.Entity Tests` {
         @Test
         func `an external entity is declared but never resolved`() throws {
             let declared = #"<!DOCTYPE a [<!ENTITY ext SYSTEM "file:///etc/passwd">]>"#
-            _ = try W3C.XML.parse(declared + "<a/>")
+            _ = try W3C.XML.Document(declared + "<a/>")
             #expect(throws: W3C.XML.Parse.Error.externalEntity("ext")) {
-                _ = try W3C.XML.parse(declared + "<a>&ext;</a>")
+                _ = try W3C.XML.Document(declared + "<a>&ext;</a>")
             }
         }
 
         @Test
         func `replacement text that is not well-formed content is refused`() {
             #expect(throws: W3C.XML.Parse.Error.self) {
-                _ = try W3C.XML.parse(#"<!DOCTYPE a [<!ENTITY open "<b>">]><a>&open;</b></a>"#)
+                _ = try W3C.XML.Document(#"<!DOCTYPE a [<!ENTITY open "<b>">]><a>&open;</b></a>"#)
             }
         }
 
         @Test
         func `declarations after a parameter-entity reference are not processed`() {
             #expect(throws: W3C.XML.Parse.Error.unknownEntity("n")) {
-                _ = try W3C.XML.parse(#"<!DOCTYPE a [%pe;<!ENTITY n "x">]><a>&n;</a>"#)
+                _ = try W3C.XML.Document(#"<!DOCTYPE a [%pe;<!ENTITY n "x">]><a>&n;</a>"#)
             }
         }
     }

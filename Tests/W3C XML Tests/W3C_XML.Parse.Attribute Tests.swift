@@ -10,13 +10,13 @@ extension `W3C.XML.Parse.Attribute Tests` {
     struct `UTF-8 values` {
         @Test
         func `a non-ASCII attribute value decodes as UTF-8`() throws {
-            let doc = try W3C.XML.parse(#"<root name="café ✓ 𝄞"/>"#)
+            let doc = try W3C.XML.Document(#"<root name="café ✓ 𝄞"/>"#)
             #expect(doc.root.attribute("name") == "café ✓ 𝄞")
         }
 
         @Test
         func `a non-ASCII attribute value decodes as UTF-8 from bytes`() throws {
-            let doc = try W3C.XML.parse(Array(#"<root name="é&amp;é"/>"#.utf8))
+            let doc = try W3C.XML.Document(Array(#"<root name="é&amp;é"/>"#.utf8))
             #expect(doc.root.attribute("name") == "é&é")
         }
 

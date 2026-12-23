@@ -7,9 +7,16 @@
         static let document = "<a b=\"c\"><d>e</d></a>"
 
         @Test
-        func `W3C.XML.parse by hand`() {
-            Self.record("W3C.XML.parse(_: String, depth: Cardinal, entityLimits: Entity.Limits)", expected: 5) {
-                do { Benchmark.consume(try W3C.XML.parse(Self.document)) } catch {}
+        func `W3C.XML.Document by hand`() {
+            Self.record("W3C.XML.Document.init(_: String, depth: Cardinal, limits: W3C.XML.Entity.Limits)", expected: 5) {
+                do { Benchmark.consume(try W3C.XML.Document(Self.document)) } catch {}
+            }
+        }
+
+        @Test
+        func `W3C.XML.Document of bytes by hand`() {
+            Self.record("W3C.XML.Document.init(_: Bytes, depth: Cardinal, limits: W3C.XML.Entity.Limits)", expected: 5) {
+                do { Benchmark.consume(try W3C.XML.Document(Self.document.utf8)) } catch {}
             }
         }
 

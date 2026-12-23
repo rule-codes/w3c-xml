@@ -1,3 +1,6 @@
+import Byte
+public import Cardinal
+import Parser
 public import W3C
 
 extension W3C.XML {
@@ -28,5 +31,27 @@ extension W3C.XML {
             self.prologue = prologue
             self.epilogue = epilogue
         }
+    }
+}
+
+extension W3C.XML.Document {
+
+    public init(
+        _ string: String,
+        depth: Cardinal = 10000,
+        limits: W3C.XML.Entity.Limits = W3C.XML.Entity.Limits()
+    ) throws(W3C.XML.Parse.Error) {
+        var input = ArraySlice([Byte](utf8: String(string)))
+        self = try Parser(depth: depth, limits: limits).parse(&input)
+    }
+
+    public init<Bytes>(
+        _ bytes: Bytes,
+        depth: Cardinal = 10000,
+        limits: W3C.XML.Entity.Limits = W3C.XML.Entity.Limits()
+    ) throws(W3C.XML.Parse.Error)
+    where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
+        var input = ArraySlice([Byte](bitPatterns: bytes))
+        self = try Parser(depth: depth, limits: limits).parse(&input)
     }
 }

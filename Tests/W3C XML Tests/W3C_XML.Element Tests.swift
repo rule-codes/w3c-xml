@@ -92,7 +92,7 @@ struct `W3C.XML.Element Tests` {
     @Test
     func `an overlong form is not a name`() {
         #expect(throws: W3C.XML.Parse.Error.self) {
-            _ = try W3C.XML.parse([0x3C, 0xC1, 0xA1, 0x2F, 0x3E] as [UInt8])
+            _ = try W3C.XML.Document([0x3C, 0xC1, 0xA1, 0x2F, 0x3E] as [UInt8])
         }
     }
 }

@@ -16,7 +16,7 @@ extension `W3C.XML.Encoder Tests` {
             let element = W3C.XML.Element(name: "root", content: [.text(#"a'b"c&d"#)])
             let output = String(decoding: element.encode(options: .init(escapeQuotesInText: true)), as: UTF8.self)
             #expect(output == "<root>a&apos;b&quot;c&amp;d</root>")
-            #expect(try W3C.XML.parse(output).root.textContent == #"a'b"c&d"#)
+            #expect(try W3C.XML.Document(output).root.textContent == #"a'b"c&d"#)
         }
     }
 }

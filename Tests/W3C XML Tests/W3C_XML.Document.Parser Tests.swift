@@ -1,25 +1,26 @@
+import Byte
 import Testing
 
 @testable import W3C_XML
 
-enum `W3C.XML.parse Tests` {}
+enum `W3C.XML.Document.Parser Tests` {}
 
-extension `W3C.XML.parse Tests` {
+extension `W3C.XML.Document.Parser Tests` {
     @Suite
     struct `Strings and bytes` {
         @Test
         func `bytes with two roots are refused like a string`() {
             #expect(throws: W3C.XML.Parse.Error.multipleRootElements) {
-                _ = try W3C.XML.parse(Array("<a/><b/>".utf8))
+                _ = try W3C.XML.Document(Array("<a/><b/>".utf8))
             }
             #expect(throws: W3C.XML.Parse.Error.multipleRootElements) {
-                _ = try W3C.XML.parse("<a/><b/>")
+                _ = try W3C.XML.Document("<a/><b/>")
             }
         }
 
         @Test
         func `bytes keep the prologue and epilogue`() throws {
-            let doc = try W3C.XML.parse(Array("<?xml version=\"1.0\"?><?pi data?><!--c--><a/><!--d-->".utf8))
+            let doc = try W3C.XML.Document(Array("<?xml version=\"1.0\"?><?pi data?><!--c--><a/><!--d-->".utf8))
             #expect(doc.declaration?.version == .v1_0)
             #expect(doc.prologue == [.instruction(W3C.XML.Instruction(target: "pi", data: "data")), .comment("c")])
             #expect(doc.epilogue == [.comment("d")])
@@ -28,23 +29,52 @@ extension `W3C.XML.parse Tests` {
         @Test
         func `a UTF-8 byte order mark before the document is skipped`() throws {
             let bytes: [UInt8] = [0xEF, 0xBB, 0xBF] + Array("<?xml version=\"1.0\"?><a/>".utf8)
-            let doc = try W3C.XML.parse(bytes)
+            let doc = try W3C.XML.Document(bytes)
             #expect(doc.declaration?.version == .v1_0)
             #expect(doc.root.name.local == "a")
-            #expect(try W3C.XML.parse("\u{FEFF}<a/>").root.name.local == "a")
+            #expect(try W3C.XML.Document("\u{FEFF}<a/>").root.name.local == "a")
         }
 
         @Test
         func `text after the root is refused`() {
             #expect(throws: W3C.XML.Parse.Error.self) {
-                _ = try W3C.XML.parse("<a/>text")
+                _ = try W3C.XML.Document("<a/>text")
             }
         }
 
         @Test
         func `a malformed XML declaration reports its own error`() {
             #expect(throws: W3C.XML.Parse.Error.expected("valid XML version (1.0 or 1.1)")) {
-                _ = try W3C.XML.parse(#"<?xml version="2.0"?><a/>"#)
+                _ = try W3C.XML.Document(#"<?xml version="2.0"?><a/>"#)
+            }
+        }
+    }
+
+    @Suite
+    struct `Input` {
+        @Test
+        func `a parsed document takes the whole input`() throws {
+            var input = ArraySlice([Byte](utf8: #"<!DOCTYPE a [<!ENTITY e "x">]><a>&e;</a><!--end-->"#))
+            let document = try W3C.XML.Document.Parser().parse(&input)
+            #expect(document.root.textContent == "x")
+            #expect(input.isEmpty)
+        }
+
+        @Test
+        func `a refused document leaves the input as it was`() {
+            let bytes = ArraySlice([Byte](utf8: "<a/><b/>"))
+            var input = bytes
+            #expect(throws: W3C.XML.Parse.Error.multipleRootElements) {
+                _ = try W3C.XML.Document.Parser().parse(&input)
+            }
+            #expect(input == bytes)
+        }
+
+        @Test
+        func `the parser holds its limit on depth`() {
+            var input = ArraySlice([Byte](utf8: "<a><b/></a>"))
+            #expect(throws: W3C.XML.Parse.Error.depthExceeded(limit: 1)) {
+                _ = try W3C.XML.Document.Parser(depth: 1).parse(&input)
             }
         }
     }
@@ -53,7 +83,7 @@ extension `W3C.XML.parse Tests` {
     struct `Prologue` {
         @Test
         func `a DOCTYPE is parsed into the document`() throws {
-            let doc = try W3C.XML.parse(
+            let doc = try W3C.XML.Document(
                 #"<?xml version="1.0"?><!DOCTYPE note SYSTEM "note.dtd"><note/>"#
             )
             #expect(doc.doctype == W3C.XML.Doctype(name: "note", systemID: "note.dtd"))
@@ -62,21 +92,21 @@ extension `W3C.XML.parse Tests` {
 
         @Test
         func `a DOCTYPE with an internal subset is parsed`() throws {
-            let doc = try W3C.XML.parse("<!DOCTYPE a [<!ELEMENT a (#PCDATA)><!-- ] --><!ATTLIST a b CDATA ']'>]><a/>")
+            let doc = try W3C.XML.Document("<!DOCTYPE a [<!ELEMENT a (#PCDATA)><!-- ] --><!ATTLIST a b CDATA ']'>]><a/>")
             #expect(doc.doctype?.name == "a")
             #expect(doc.doctype?.internalSubset == "<!ELEMENT a (#PCDATA)><!-- ] --><!ATTLIST a b CDATA ']'>")
         }
 
         @Test
         func `comments before the root are kept in order`() throws {
-            let doc = try W3C.XML.parse("<!--one--><?pi?><!--two--><a/>")
+            let doc = try W3C.XML.Document("<!--one--><?pi?><!--two--><a/>")
             #expect(doc.prologue == [.comment("one"), .instruction(W3C.XML.Instruction(target: "pi")), .comment("two")])
         }
 
         @Test
         func `a second DOCTYPE is refused`() {
             #expect(throws: W3C.XML.Parse.Error.self) {
-                _ = try W3C.XML.parse("<!DOCTYPE a><!DOCTYPE a><a/>")
+                _ = try W3C.XML.Document("<!DOCTYPE a><!DOCTYPE a><a/>")
             }
         }
     }
@@ -86,7 +116,7 @@ extension `W3C.XML.parse Tests` {
         @Test
         func `a million references in one text node parse`() throws {
             let count = 1_000_001
-            let doc = try W3C.XML.parse("<a>" + String(repeating: "&lt;", count: count) + "</a>")
+            let doc = try W3C.XML.Document("<a>" + String(repeating: "&lt;", count: count) + "</a>")
             #expect(doc.root.textContent.utf8.count == count)
         }
     }

@@ -10,7 +10,7 @@ extension `W3C.XML.Encoder Tests` {
             let element = W3C.XML.Element(name: "root", content: [.cdata("a]]>b")])
             let output = String(decoding: element.encode(), as: UTF8.self)
             #expect(output == "<root><![CDATA[a]]]]><![CDATA[>b]]></root>")
-            let parsed = try W3C.XML.parse(output)
+            let parsed = try W3C.XML.Document(output)
             #expect(parsed.root.content == [.cdata("a]]"), .cdata(">b")])
         }
 
@@ -19,7 +19,7 @@ extension `W3C.XML.Encoder Tests` {
             let element = W3C.XML.Element(name: "root", content: [.comment("a--b-")])
             let output = String(decoding: element.encode(), as: UTF8.self)
             #expect(output == "<root><!--a- -b- --></root>")
-            _ = try W3C.XML.parse(output)
+            _ = try W3C.XML.Document(output)
         }
 
         @Test
@@ -30,7 +30,7 @@ extension `W3C.XML.Encoder Tests` {
             )
             let output = String(decoding: element.encode(), as: UTF8.self)
             #expect(output == "<root><?pi a? >b??></root>")
-            let parsed = try W3C.XML.parse(output)
+            let parsed = try W3C.XML.Document(output)
             #expect(parsed.root.content == [.instruction(W3C.XML.Instruction(target: "pi", data: "a? >b?"))])
         }
     }

@@ -7,21 +7,21 @@ import Testing
 struct `Parser Tests` {
     @Test
     func `Parse simple element`() throws {
-        let doc = try W3C.XML.parse("<root/>")
+        let doc = try W3C.XML.Document("<root/>")
         #expect(doc.root.name.local == "root")
         #expect(doc.root.content.isEmpty)
     }
 
     @Test
     func `Parse element with text`() throws {
-        let doc = try W3C.XML.parse("<root>Hello</root>")
+        let doc = try W3C.XML.Document("<root>Hello</root>")
         #expect(doc.root.name.local == "root")
         #expect(doc.root.textContent == "Hello")
     }
 
     @Test
     func `Parse element with attributes`() throws {
-        let doc = try W3C.XML.parse(#"<root id="123" class="test"/>"#)
+        let doc = try W3C.XML.Document(#"<root id="123" class="test"/>"#)
         #expect(doc.root.name.local == "root")
         #expect(doc.root.attribute("id") == "123")
         #expect(doc.root.attribute("class") == "test")
@@ -29,7 +29,7 @@ struct `Parser Tests` {
 
     @Test
     func `Parse nested elements`() throws {
-        let doc = try W3C.XML.parse(
+        let doc = try W3C.XML.Document(
             """
             <root>
                 <child1>First</child1>
@@ -44,7 +44,7 @@ struct `Parser Tests` {
 
     @Test
     func `Parse with XML declaration`() throws {
-        let doc = try W3C.XML.parse(
+        let doc = try W3C.XML.Document(
             """
             <?xml version="1.0" encoding="UTF-8"?>
             <root/>
@@ -56,7 +56,7 @@ struct `Parser Tests` {
 
     @Test
     func `Parse with namespace`() throws {
-        let doc = try W3C.XML.parse(
+        let doc = try W3C.XML.Document(
             """
             <root xmlns="http://example.com" xmlns:ex="http://example.com/ex">
                 <ex:child/>
@@ -70,26 +70,26 @@ struct `Parser Tests` {
 
     @Test
     func `Empty default namespace declaration undeclares it`() throws {
-        let doc = try W3C.XML.parse(#"<root xmlns=""/>"#)
+        let doc = try W3C.XML.Document(#"<root xmlns=""/>"#)
         #expect(doc.root.namespaces == [W3C.XML.Namespace(prefix: nil, uri: nil)])
     }
 
     @Test
     func `Relative namespace name is kept`() throws {
-        let doc = try W3C.XML.parse(#"<root xmlns:my="myNS"/>"#)
+        let doc = try W3C.XML.Document(#"<root xmlns:my="myNS"/>"#)
         #expect(doc.root.namespaces.first?.uri?.value == "myNS")
     }
 
     @Test
     func `Namespace name that is not an IRI reference is a parse error`() {
         #expect(throws: W3C.XML.Parse.Error.invalidNamespaceName("not an iri")) {
-            _ = try W3C.XML.parse(#"<root xmlns:ex="not an iri"/>"#)
+            _ = try W3C.XML.Document(#"<root xmlns:ex="not an iri"/>"#)
         }
     }
 
     @Test
     func `Parse CDATA section`() throws {
-        let doc = try W3C.XML.parse("<root><![CDATA[<script>alert('hi')</script>]]></root>")
+        let doc = try W3C.XML.Document("<root><![CDATA[<script>alert('hi')</script>]]></root>")
         if case .cdata(let text) = doc.root.content.first {
             #expect(text == "<script>alert('hi')</script>")
         } else {
@@ -99,7 +99,7 @@ struct `Parser Tests` {
 
     @Test
     func `Parse comment`() throws {
-        let doc = try W3C.XML.parse("<root><!--This is a comment--></root>")
+        let doc = try W3C.XML.Document("<root><!--This is a comment--></root>")
         if case .comment(let text) = doc.root.content.first {
             #expect(text == "This is a comment")
         } else {
@@ -109,7 +109,7 @@ struct `Parser Tests` {
 
     @Test
     func `Parse processing instruction`() throws {
-        let doc = try W3C.XML.parse(
+        let doc = try W3C.XML.Document(
             """
             <?xml-stylesheet type="text/xsl" href="style.xsl"?>
             <root/>
@@ -120,13 +120,13 @@ struct `Parser Tests` {
 
     @Test
     func `Parse entity references`() throws {
-        let doc = try W3C.XML.parse("<root>&lt;&gt;&amp;&apos;&quot;</root>")
+        let doc = try W3C.XML.Document("<root>&lt;&gt;&amp;&apos;&quot;</root>")
         #expect(doc.root.textContent == "<>&'\"")
     }
 
     @Test
     func `Parse numeric character references`() throws {
-        let doc = try W3C.XML.parse("<root>&#60;&#x3E;</root>")
+        let doc = try W3C.XML.Document("<root>&#60;&#x3E;</root>")
         #expect(doc.root.textContent == "<>")
     }
 }
@@ -137,14 +137,14 @@ extension `Parser Tests` {
         @Test
         func `Reject unclosed element`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse("<root>")
+                _ = try W3C.XML.Document("<root>")
             }
         }
 
         @Test
         func `Reject mismatched tags`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse("<root></other>")
+                _ = try W3C.XML.Document("<root></other>")
             }
         }
 
@@ -155,7 +155,7 @@ extension `Parser Tests` {
             for length in 0..<document.count {
                 let truncated = String(document.prefix(length))
                 #expect(throws: W3C.XML.Parse.Error.self, "input: \(truncated)") {
-                    _ = try W3C.XML.parse(truncated)
+                    _ = try W3C.XML.Document(truncated)
                 }
             }
         }
@@ -163,115 +163,115 @@ extension `Parser Tests` {
         @Test
         func `Input truncated before an attribute value reports a typed parse error`() {
             #expect(throws: W3C.XML.Parse.Error.self) {
-                _ = try W3C.XML.parse("<root attr=")
+                _ = try W3C.XML.Document("<root attr=")
             }
             #expect(throws: W3C.XML.Parse.Error.self) {
-                _ = try W3C.XML.parse(#"<root attr=""#)
+                _ = try W3C.XML.Document(#"<root attr=""#)
             }
         }
 
         @Test
         func `Reject missing root element`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse("")
+                _ = try W3C.XML.Document("")
             }
         }
 
         @Test
         func `Reject multiple root elements`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse("<a/><b/>")
+                _ = try W3C.XML.Document("<a/><b/>")
             }
         }
 
         @Test
         func `Reject unterminated comment`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse("<root><!-- unterminated</root>")
+                _ = try W3C.XML.Document("<root><!-- unterminated</root>")
             }
         }
 
         @Test
         func `Reject unterminated CDATA`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse("<root><![CDATA[unterminated</root>")
+                _ = try W3C.XML.Document("<root><![CDATA[unterminated</root>")
             }
         }
 
         @Test
         func `Reject unterminated attribute value`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse(#"<root attr="unterminated>"#)
+                _ = try W3C.XML.Document(#"<root attr="unterminated>"#)
             }
         }
 
         @Test
         func `Reject invalid entity reference`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse("<root>&invalid;</root>")
+                _ = try W3C.XML.Document("<root>&invalid;</root>")
             }
         }
 
         @Test
         func `Reject unterminated entity reference`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse("<root>&amp</root>")
+                _ = try W3C.XML.Document("<root>&amp</root>")
             }
         }
 
         @Test
         func `Reject invalid numeric character reference`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse("<root>&#xZZZ;</root>")
+                _ = try W3C.XML.Document("<root>&#xZZZ;</root>")
             }
         }
 
         @Test
         func `Reject less-than in attribute value`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse(#"<root attr="a<b"/>"#)
+                _ = try W3C.XML.Document(#"<root attr="a<b"/>"#)
             }
         }
 
         @Test
         func `Reject duplicate attributes`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse(#"<root id="1" id="2"/>"#)
+                _ = try W3C.XML.Document(#"<root id="1" id="2"/>"#)
             }
         }
 
         @Test
         func `Reject invalid element name starting with number`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse("<123/>")
+                _ = try W3C.XML.Document("<123/>")
             }
         }
 
         @Test
         func `Reject unterminated processing instruction`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse("<?xml version=\"1.0\"")
+                _ = try W3C.XML.Document("<?xml version=\"1.0\"")
             }
         }
 
         @Test
         func `Reject invalid XML declaration`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse("<?xml version=\"2.0\"?><root/>")
+                _ = try W3C.XML.Document("<?xml version=\"2.0\"?><root/>")
             }
         }
 
         @Test
         func `Reject double hyphen in comment`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse("<root><!-- -- --></root>")
+                _ = try W3C.XML.Document("<root><!-- -- --></root>")
             }
         }
 
         @Test
         func `Reject text before root element`() {
             #expect(throws: (any Swift::Error).self) {
-                _ = try W3C.XML.parse("text<root/>")
+                _ = try W3C.XML.Document("text<root/>")
             }
         }
     }
@@ -387,19 +387,19 @@ extension `Parser Tests` {
     struct `Edge Case` {
         @Test
         func `Parse empty element with explicit close tag`() throws {
-            let doc = try W3C.XML.parse("<root></root>")
+            let doc = try W3C.XML.Document("<root></root>")
             #expect(doc.root.content.isEmpty)
         }
 
         @Test
         func `Parse whitespace-only content`() throws {
-            let doc = try W3C.XML.parse("<root>   \n\t  </root>")
+            let doc = try W3C.XML.Document("<root>   \n\t  </root>")
             #expect(doc.root.textContent == "   \n\t  ")
         }
 
         @Test
         func `Parse mixed content`() throws {
-            let doc = try W3C.XML.parse("<root>text<b>bold</b>more</root>")
+            let doc = try W3C.XML.Document("<root>text<b>bold</b>more</root>")
             #expect(doc.root.content.count == 3)
             #expect(doc.root.textContent == "textmore")
             #expect(doc.root.child("b")?.textContent == "bold")
@@ -407,19 +407,19 @@ extension `Parser Tests` {
 
         @Test
         func `Parse attribute with single quotes`() throws {
-            let doc = try W3C.XML.parse("<root attr='value'/>")
+            let doc = try W3C.XML.Document("<root attr='value'/>")
             #expect(doc.root.attribute("attr") == "value")
         }
 
         @Test
         func `Parse empty attribute value`() throws {
-            let doc = try W3C.XML.parse(#"<root attr=""/>"#)
+            let doc = try W3C.XML.Document(#"<root attr=""/>"#)
             #expect(doc.root.attribute("attr")?.isEmpty == true)
         }
 
         @Test
         func `Parse multiple attributes`() throws {
-            let doc = try W3C.XML.parse(#"<root a="1" b="2" c="3"/>"#)
+            let doc = try W3C.XML.Document(#"<root a="1" b="2" c="3"/>"#)
             #expect(doc.root.attributes.count == 3)
             #expect(doc.root.attribute("a") == "1")
             #expect(doc.root.attribute("b") == "2")
@@ -436,20 +436,20 @@ extension `Parser Tests` {
             for _ in 0..<10 {
                 xml += "</a>"
             }
-            let doc = try W3C.XML.parse(xml)
+            let doc = try W3C.XML.Document(xml)
             #expect(doc.root.name.local == "a")
         }
 
         @Test
         func `Parse adjacent text nodes`() throws {
 
-            let doc = try W3C.XML.parse("<root>a&amp;b</root>")
+            let doc = try W3C.XML.Document("<root>a&amp;b</root>")
             #expect(doc.root.textContent == "a&b")
         }
 
         @Test
         func `Parse element with all content types`() throws {
-            let doc = try W3C.XML.parse(
+            let doc = try W3C.XML.Document(
                 """
                 <root>
                     text
@@ -600,13 +600,13 @@ extension `W3C.XML Tests` {
 
         @Test
         func `Parse Unicode element name`() throws {
-            let doc = try W3C.XML.parse("<日本語/>")
+            let doc = try W3C.XML.Document("<日本語/>")
             #expect(doc.root.name.local == "日本語")
         }
 
         @Test
         func `Parse Unicode text content`() throws {
-            let doc = try W3C.XML.parse("<root>日本語 🎉 émojis</root>")
+            let doc = try W3C.XML.Document("<root>日本語 🎉 émojis</root>")
             #expect(doc.root.textContent == "日本語 🎉 émojis")
         }
     }
@@ -626,7 +626,7 @@ extension `Parser Tests` {
                 xml += "</level\(i)>"
             }
 
-            let doc = try W3C.XML.parse(xml)
+            let doc = try W3C.XML.Document(xml)
             #expect(doc.root.name.local == "level0")
 
             var current: W3C.XML.Element? = doc.root
@@ -648,7 +648,7 @@ extension `Parser Tests` {
                 xml += "</level\(i)>"
             }
 
-            let doc = try W3C.XML.parse(xml)
+            let doc = try W3C.XML.Document(xml)
             #expect(doc.root.attribute("id") == "0")
 
             var current: W3C.XML.Element? = doc.root
@@ -670,12 +670,12 @@ extension `Parser Tests` {
             }
 
             #expect(throws: W3C.XML.Parse.Error.self) {
-                _ = try W3C.XML.parse(xml, depth: 500)
+                _ = try W3C.XML.Document(xml, depth: 500)
             }
         }
 
         @Test
-        func `Custom depth limit via W3C.XML.parse() directly`() throws {
+        func `Custom depth limit via W3C.XML.Document`() throws {
             let depth = 37
             var xml = ""
             for _ in 0..<depth {
@@ -686,7 +686,7 @@ extension `Parser Tests` {
                 xml += "</a>"
             }
 
-            let doc = try W3C.XML.parse(xml, depth: 10000)
+            let doc = try W3C.XML.Document(xml, depth: 10000)
             #expect(doc.root.name.local == "a")
         }
     }
@@ -698,7 +698,7 @@ extension `Parser Tests` {
         @Test
         func `Round-trip simple document`() throws {
             let original = "<root/>"
-            let doc = try W3C.XML.parse(original)
+            let doc = try W3C.XML.Document(original)
             let bytes = doc.root.encode()
             let output = String(decoding: bytes, as: UTF8.self)
             #expect(output == original)
@@ -706,7 +706,7 @@ extension `Parser Tests` {
 
         @Test
         func `Round-trip document with content`() throws {
-            let original = try W3C.XML.parse(
+            let original = try W3C.XML.Document(
                 """
                 <?xml version="1.0"?>
                 <root>
@@ -717,7 +717,7 @@ extension `Parser Tests` {
             )
 
             let bytes = original.encode()
-            let reparsed = try W3C.XML.parse(bytes)
+            let reparsed = try W3C.XML.Document(bytes)
 
             #expect(reparsed.declaration?.version == .v1_0)
             #expect(reparsed.root.name.local == "root")
@@ -726,15 +726,15 @@ extension `Parser Tests` {
 
         @Test
         func `Round-trip preserves entities`() throws {
-            let doc = try W3C.XML.parse("<root>&lt;&gt;&amp;</root>")
+            let doc = try W3C.XML.Document("<root>&lt;&gt;&amp;</root>")
             let bytes = doc.root.encode()
-            let reparsed = try W3C.XML.parse(bytes)
+            let reparsed = try W3C.XML.Document(bytes)
             #expect(reparsed.root.textContent == "<>&")
         }
 
         @Test
         func `Round-trip preserves CDATA`() throws {
-            let doc = try W3C.XML.parse("<root><![CDATA[<script>]]></root>")
+            let doc = try W3C.XML.Document("<root><![CDATA[<script>]]></root>")
             let bytes = doc.root.encode()
             let output = String(decoding: bytes, as: UTF8.self)
             #expect(output.contains("<![CDATA["))
@@ -742,7 +742,7 @@ extension `Parser Tests` {
 
         @Test
         func `Round-trip preserves namespaces`() throws {
-            let doc = try W3C.XML.parse(#"<root xmlns="http://example.com" xmlns:ex="http://ex.com"/>"#)
+            let doc = try W3C.XML.Document(#"<root xmlns="http://example.com" xmlns:ex="http://ex.com"/>"#)
             let bytes = doc.root.encode()
             let output = String(decoding: bytes, as: UTF8.self)
             #expect(output.contains("xmlns=\"http://example.com\""))
