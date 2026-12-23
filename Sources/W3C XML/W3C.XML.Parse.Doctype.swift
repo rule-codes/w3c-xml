@@ -35,10 +35,19 @@ extension W3C.XML.Parse {
 extension W3C.XML.Parse.Doctype {
 
     public typealias Output = W3C.XML.Doctype
-    public typealias Failure = W3C.XML.Parse.Error
+    public typealias Failure = W3C.XML.Parse.Error.Reason
 
     @inlinable
     public func parse(_ input: inout Input) throws(Failure) -> Output {
+        var subset: (start: Input.Checkpoint, end: Input.Checkpoint)?
+        return try parse(&input, subset: &subset)
+    }
+
+    @inlinable
+    package func parse(
+        _ input: inout Input,
+        subset: inout (start: Input.Checkpoint, end: Input.Checkpoint)?
+    ) throws(Failure) -> Output {
 
         try W3C.XML.Parse.expectLiteral(&input, "<!DOCTYPE")
 
@@ -66,6 +75,7 @@ extension W3C.XML.Parse.Doctype {
 
         if input.xmlPeek() == ASCII.Code.leftBracket.byte {
             _ = input.next()
+            let start = input.checkpoint
             var bytes: [Byte] = []
 
             while true {
@@ -73,6 +83,7 @@ extension W3C.XML.Parse.Doctype {
                     throw .unexpectedEndOfInput(expected: "]")
                 }
                 if byte == ASCII.Code.rightBracket.byte {
+                    subset = (start, input.checkpoint)
                     _ = input.next()
                     break
                 }

@@ -15,7 +15,7 @@ extension W3C.XML.Parse {
 extension W3C.XML.Parse.Attribute {
 
     public typealias Output = W3C.XML.Attribute
-    public typealias Failure = W3C.XML.Parse.Error
+    public typealias Failure = W3C.XML.Parse.Error.Reason
 
     @inlinable
     public func parse(_ input: inout Input) throws(Failure) -> Output {

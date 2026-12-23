@@ -69,28 +69,31 @@ extension `W3C.XML.Entity Tests` {
     struct `Entity failures` {
         @Test
         func `an undeclared entity is still unknown`() {
-            #expect(throws: W3C.XML.Parse.Error.unknownEntity("other")) {
+            let error = #expect(throws: W3C.XML.Parse.Error.self) {
                 _ = try W3C.XML.Document(#"<!DOCTYPE a [<!ENTITY e "x">]><a>&other;</a>"#)
             }
+            #expect(error?.reason == .unknownEntity("other"))
         }
 
         @Test
         func `an undeclared entity in a nested element is still unknown`() {
-            #expect(throws: W3C.XML.Parse.Error.unknownEntity("other")) {
+            let error = #expect(throws: W3C.XML.Parse.Error.self) {
                 _ = try W3C.XML.Document(#"<!DOCTYPE a [<!ENTITY e "x">]><a><b>text &other;</b></a>"#)
             }
+            #expect(error?.reason == .unknownEntity("other"))
         }
 
         @Test
         func `a recursive entity is refused`() {
-            #expect(throws: W3C.XML.Parse.Error.recursiveEntity("a")) {
+            let error = #expect(throws: W3C.XML.Parse.Error.self) {
                 _ = try W3C.XML.Document(#"<!DOCTYPE r [<!ENTITY a "&b;"><!ENTITY b "&a;">]><r>&a;</r>"#)
             }
+            #expect(error?.reason == .recursiveEntity("a"))
         }
 
         @Test
         func `nesting deeper than the limit is refused`() {
-            #expect(throws: W3C.XML.Parse.Error.entityDepthExceeded(limit: 2)) {
+            let error = #expect(throws: W3C.XML.Parse.Error.self) {
                 _ = try W3C.XML.Document(
                     #"<!DOCTYPE r [<!ENTITY e1 "&e2;"><!ENTITY e2 "&e3;"><!ENTITY e3 "x">]><r>&e1;</r>"#,
                     limits: {
@@ -100,6 +103,7 @@ extension `W3C.XML.Entity Tests` {
                     }()
                 )
             }
+            #expect(error?.reason == .entityDepthExceeded(limit: 2))
         }
 
         @Test
@@ -118,7 +122,7 @@ extension `W3C.XML.Entity Tests` {
                 <!ENTITY l9 "&l8;&l8;&l8;&l8;&l8;&l8;&l8;&l8;&l8;&l8;">
                 ]><r>&l9;</r>
                 """
-            #expect(throws: W3C.XML.Parse.Error.entityExpansionExceeded(limit: 10_000)) {
+            let error = #expect(throws: W3C.XML.Parse.Error.self) {
                 _ = try W3C.XML.Document(
                     document,
                     limits: {
@@ -128,15 +132,17 @@ extension `W3C.XML.Entity Tests` {
                     }()
                 )
             }
+            #expect(error?.reason == .entityExpansionExceeded(limit: 10_000))
         }
 
         @Test
         func `an external entity is declared but never resolved`() throws {
             let declared = #"<!DOCTYPE a [<!ENTITY ext SYSTEM "file:///etc/passwd">]>"#
             _ = try W3C.XML.Document(declared + "<a/>")
-            #expect(throws: W3C.XML.Parse.Error.externalEntity("ext")) {
+            let error = #expect(throws: W3C.XML.Parse.Error.self) {
                 _ = try W3C.XML.Document(declared + "<a>&ext;</a>")
             }
+            #expect(error?.reason == .externalEntity("ext"))
         }
 
         @Test
@@ -148,9 +154,10 @@ extension `W3C.XML.Entity Tests` {
 
         @Test
         func `declarations after a parameter-entity reference are not processed`() {
-            #expect(throws: W3C.XML.Parse.Error.unknownEntity("n")) {
+            let error = #expect(throws: W3C.XML.Parse.Error.self) {
                 _ = try W3C.XML.Document(#"<!DOCTYPE a [%pe;<!ENTITY n "x">]><a>&n;</a>"#)
             }
+            #expect(error?.reason == .unknownEntity("n"))
         }
     }
 }

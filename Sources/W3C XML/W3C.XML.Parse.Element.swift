@@ -8,12 +8,13 @@ extension W3C.XML.Parse {
     static func element(
         _ input: inout ArraySlice<Byte>,
         depth: Int
-    ) throws(W3C.XML.Parse.Error) -> W3C.XML.Element {
-        guard depth > 0 else { throw .depthExceeded(limit: depth) }
+    ) throws(Fault) -> W3C.XML.Element {
+        guard depth > 0 else { throw Fault(reason: .depthExceeded(limit: depth), offset: input.startIndex) }
 
-        var start = try Start<ArraySlice<Byte>>().parse(&input)
+        var opening = input.startIndex
+        var start = try Start<ArraySlice<Byte>>().parse(locating: &input)
         var content: [W3C.XML.Content] = []
-        var parents: [(start: StartTagOutput, content: [W3C.XML.Content])] = []
+        var parents: [(start: StartTagOutput, opening: Int, content: [W3C.XML.Content])] = []
 
         while true {
             if !start.isEmpty {
@@ -21,40 +22,49 @@ extension W3C.XML.Parse {
                 let second = input.dropFirst().first
 
                 guard isMarkup else {
-                    do throws(W3C.XML.Parse.Error) {
-                        content.append(.text(try NonEmptyTextContent<ArraySlice<Byte>>().parse(&input)))
-                    } catch .expected("text content") {
-                        throw .expected("</")
+                    do throws(Fault) {
+                        content.append(.text(try NonEmptyTextContent<ArraySlice<Byte>>().parse(locating: &input)))
+                    } catch {
+                        guard error.reason == .expected("text content") else { throw error }
+                        throw Fault(reason: .expected("</"), offset: error.offset)
                     }
                     continue
                 }
 
                 if second == ASCII.Code.questionMark.byte {
-                    content.append(.instruction(try ProcessingInstruction<ArraySlice<Byte>>().parse(&input)))
+                    content.append(.instruction(try ProcessingInstruction<ArraySlice<Byte>>().parse(locating: &input)))
                     continue
                 }
 
                 if second == ASCII.Code.exclamationPoint.byte {
                     let third = input.dropFirst(2).first
                     if third == ASCII.Code.hyphen.byte {
-                        content.append(.comment(try Comment<ArraySlice<Byte>>().parse(&input)))
+                        content.append(.comment(try Comment<ArraySlice<Byte>>().parse(locating: &input)))
                         continue
                     }
                     if third == ASCII.Code.leftBracket.byte {
-                        content.append(.cdata(try CDATASection<ArraySlice<Byte>>().parse(&input)))
+                        content.append(.cdata(try CDATASection<ArraySlice<Byte>>().parse(locating: &input)))
                         continue
                     }
                 } else if second != ASCII.Code.solidus.byte {
-                    guard parents.count + 2 <= depth else { throw .depthExceeded(limit: depth) }
-                    parents.append((start, content))
-                    start = try Start<ArraySlice<Byte>>().parse(&input)
+                    guard parents.count + 2 <= depth else {
+                        throw Fault(reason: .depthExceeded(limit: depth), offset: input.startIndex)
+                    }
+                    parents.append((start, opening, content))
+                    opening = input.startIndex
+                    start = try Start<ArraySlice<Byte>>().parse(locating: &input)
                     content = []
                     continue
                 }
 
-                let end = try End<ArraySlice<Byte>>().parse(&input)
+                let closing = input.startIndex
+                let end = try End<ArraySlice<Byte>>().parse(locating: &input)
                 guard start.name.qualified == end.qualified else {
-                    throw .mismatchedTags(open: start.name.qualified, close: end.qualified)
+                    throw Fault(
+                        reason: .mismatchedTags(open: start.name.qualified, close: end.qualified),
+                        offset: closing,
+                        opening: opening
+                    )
                 }
             }
 
@@ -65,7 +75,7 @@ extension W3C.XML.Parse {
                 namespaces: start.namespaces
             )
             guard let parent = parents.popLast() else { return element }
-            (start, content) = parent
+            (start, opening, content) = parent
             content.append(.element(element))
         }
     }

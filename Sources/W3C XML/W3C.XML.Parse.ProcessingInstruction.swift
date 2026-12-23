@@ -15,16 +15,18 @@ extension W3C.XML.Parse {
 extension W3C.XML.Parse.ProcessingInstruction {
 
     public typealias Output = W3C.XML.Instruction
-    public typealias Failure = W3C.XML.Parse.Error
+    public typealias Failure = W3C.XML.Parse.Error.Reason
 
     @inlinable
     public func parse(_ input: inout Input) throws(Failure) -> Output {
 
         try W3C.XML.Parse.expectLiteral(&input, "<?")
 
+        let start = input.checkpoint
         let target = try W3C.XML.Parse.Name<Input>().parse(&input)
 
         if target.qualified.lowercased() == "xml" {
+            input.seek(to: start)
             throw .expected("processing instruction target (not 'xml')")
         }
 

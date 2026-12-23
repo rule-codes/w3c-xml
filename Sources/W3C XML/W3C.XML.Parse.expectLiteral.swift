@@ -8,7 +8,7 @@ extension W3C.XML.Parse {
     package static func expectLiteral<Input: Cursor.`Protocol`>(
         _ input: inout Input,
         _ string: StaticString
-    ) throws(W3C.XML.Parse.Error)
+    ) throws(W3C.XML.Parse.Error.Reason)
     where Input.Element == Byte, Input.Failure == Never {
         let bytes = string.withUTF8Buffer { unsafe Swift::Array($0) }
         let expectedString = String(decoding: bytes, as: UTF8.self)

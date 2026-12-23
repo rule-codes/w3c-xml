@@ -82,9 +82,10 @@ struct `Parser Tests` {
 
     @Test
     func `Namespace name that is not an IRI reference is a parse error`() {
-        #expect(throws: W3C.XML.Parse.Error.invalidNamespaceName("not an iri")) {
+        let error = #expect(throws: W3C.XML.Parse.Error.self) {
             _ = try W3C.XML.Document(#"<root xmlns:ex="not an iri"/>"#)
         }
+        #expect(error?.reason == .invalidNamespaceName("not an iri"))
     }
 
     @Test

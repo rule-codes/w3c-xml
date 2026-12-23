@@ -17,7 +17,7 @@ extension W3C.XML.Parse {
 extension W3C.XML.Parse.End {
 
     @usableFromInline typealias Output = W3C.XML.Name
-    @usableFromInline typealias Failure = W3C.XML.Parse.Error
+    @usableFromInline typealias Failure = W3C.XML.Parse.Error.Reason
 
     @usableFromInline
     func parse(_ input: inout Input) throws(Failure) -> W3C.XML.Name {

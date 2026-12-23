@@ -12,7 +12,7 @@ extension Cursor.`Protocol` where Element: Copyable & Escapable, Failure == Neve
     }
 
     @inlinable
-    package mutating func xmlTake(expected: String) throws(W3C.XML.Parse.Error) -> Element {
+    package mutating func xmlTake(expected: String) throws(W3C.XML.Parse.Error.Reason) -> Element {
         guard let element = next() else {
             throw .unexpectedEndOfInput(expected: expected)
         }

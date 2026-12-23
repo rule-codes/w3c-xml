@@ -17,11 +17,12 @@ extension W3C.XML.Parse {
 extension W3C.XML.Parse.Reference {
 
     public typealias Output = String
-    public typealias Failure = W3C.XML.Parse.Error
+    public typealias Failure = W3C.XML.Parse.Error.Reason
 
     @inlinable
     public func parse(_ input: inout Input) throws(Failure) -> Output {
 
+        let start = input.checkpoint
         guard input.xmlPeek() == ASCII.Code.ampersand.byte else {
             throw .expected("&")
         }
@@ -33,14 +34,14 @@ extension W3C.XML.Parse.Reference {
 
         guard next == ASCII.Code.numberSign.byte else {
 
-            return try parseEntityRef(&input)
+            return try parseEntityRef(&input, from: start)
         }
         _ = input.next()
-        return try parseCharRef(&input)
+        return try parseCharRef(&input, from: start)
     }
 
     @usableFromInline
-    func parseCharRef(_ input: inout Input) throws(Failure) -> String {
+    func parseCharRef(_ input: inout Input, from start: Input.Checkpoint) throws(Failure) -> String {
         var isHex = false
 
         if input.xmlPeek() == ASCII.Code.x.byte || input.xmlPeek() == ASCII.Code.X.byte {
@@ -55,6 +56,7 @@ extension W3C.XML.Parse.Reference {
         }
 
         guard !digits.isEmpty else {
+            input.seek(to: start)
             throw .invalidCharacterReference(isHex ? "&#x;" : "&#;")
         }
 
@@ -68,11 +70,12 @@ extension W3C.XML.Parse.Reference {
                     try ASCII.Decimal.Parser<ArraySlice<Byte>, UInt32>().parse(&slice)
                 }
         } catch {
-
+            input.seek(to: start)
             throw .invalidCharacterReference(isHex ? "&#x..." : "&#...")
         }
 
         guard slice.isEmpty else {
+            input.seek(to: start)
             throw .invalidCharacterReference(isHex ? "&#x..." : "&#...")
         }
 
@@ -82,6 +85,7 @@ extension W3C.XML.Parse.Reference {
         _ = input.next()
 
         guard let scalar = Unicode.Scalar(value), W3C.XML.isChar(scalar) else {
+            input.seek(to: start)
             throw .invalidCharacterReference("&#\(isHex ? "x" : "")\(value);")
         }
 
@@ -89,7 +93,7 @@ extension W3C.XML.Parse.Reference {
     }
 
     @inlinable
-    package func parseEntityRef(_ input: inout Input) throws(Failure) -> String {
+    package func parseEntityRef(_ input: inout Input, from start: Input.Checkpoint) throws(Failure) -> String {
 
         let name = try W3C.XML.Parse.Name<Input>().parse(&input)
 
@@ -106,6 +110,7 @@ extension W3C.XML.Parse.Reference {
         case "quot": return "\""
 
         default:
+            input.seek(to: start)
             throw .unknownEntity(name.qualified)
         }
     }

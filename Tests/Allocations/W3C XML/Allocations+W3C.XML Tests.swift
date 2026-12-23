@@ -20,6 +20,16 @@
             }
         }
 
+        static let input = ArraySlice(document.utf8.map(Byte.init(bitPattern:)))
+
+        @Test
+        func `W3C.XML.Document.Parser by hand`() {
+            Self.record("W3C.XML.Document.Parser.parse(_:)", expected: 4) {
+                var input = Self.input
+                do { Benchmark.consume(try W3C.XML.Document.Parser().parse(&input)) } catch {}
+            }
+        }
+
         @Test
         func `W3C.XML.fragment by hand`() {
             Self.record("W3C.XML.fragment(_:depth:)", expected: 5) {

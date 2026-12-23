@@ -10,8 +10,13 @@ extension W3C.XML {
         depth: Cardinal = 10000
     ) throws(Parse.Error) -> Element {
         var input = ArraySlice([Byte](utf8: String(string)))
+        let source = Parse.Source(input)
         Parse.Whitespace<ArraySlice<Byte>>().parse(&input)
 
-        return try Parse.element(&input, depth: Int(clamping: depth))
+        do throws(Parse.Fault) {
+            return try Parse.element(&input, depth: Int(clamping: depth))
+        } catch {
+            throw source.error(error)
+        }
     }
 }

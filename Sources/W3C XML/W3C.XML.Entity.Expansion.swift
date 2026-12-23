@@ -15,6 +15,10 @@ extension W3C.XML.Entity {
 
         var expandedBytes = 0
 
+        var reference = 0
+
+        var inclusions: [W3C.XML.Entity.Inclusion] = []
+
         var validated: Swift::Set<String> = []
 
         init(declarations: Declarations, limits: Limits, depth: Int) {
@@ -27,7 +31,7 @@ extension W3C.XML.Entity {
 
 extension W3C.XML.Entity.Expansion {
 
-    mutating func markup(_ source: [UInt8]) throws(W3C.XML.Parse.Error) -> [UInt8] {
+    mutating func markup(_ source: [UInt8]) throws(W3C.XML.Parse.Error.Reason) -> [UInt8] {
         var output: [UInt8] = []
         output.reserveCapacity(source.count)
         try markup(source, into: &output, open: [])
@@ -38,7 +42,7 @@ extension W3C.XML.Entity.Expansion {
         _ source: [UInt8],
         into output: inout [UInt8],
         open: [String]
-    ) throws(W3C.XML.Parse.Error) {
+    ) throws(W3C.XML.Parse.Error.Reason) {
         var index = 0
 
         while index < source.count {
@@ -57,7 +61,7 @@ extension W3C.XML.Entity.Expansion {
             } else if byte == UInt8(ascii: "&"), let reference = Self.reference(in: source, at: index),
                 declarations.replacements[reference.name] != nil || declarations.external.contains(reference.name)
             {
-                try include(reference.name, inAttribute: false, into: &output, open: open)
+                try include(reference.name, at: index..<reference.end, inAttribute: false, into: &output, open: open)
                 index = reference.end
             } else {
                 output.append(byte)
@@ -71,7 +75,7 @@ extension W3C.XML.Entity.Expansion {
         from start: Int,
         into output: inout [UInt8],
         open: [String]
-    ) throws(W3C.XML.Parse.Error) -> Int {
+    ) throws(W3C.XML.Parse.Error.Reason) -> Int {
         output.append(source[start])
         var index = start + 1
 
@@ -86,7 +90,7 @@ extension W3C.XML.Entity.Expansion {
                     declarations.replacements[reference.name] != nil
                         || declarations.external.contains(reference.name)
                 {
-                    try include(reference.name, inAttribute: true, into: &output, open: open)
+                    try include(reference.name, at: index..<reference.end, inAttribute: true, into: &output, open: open)
                     index = reference.end
                 } else {
                     output.append(source[index])
@@ -110,7 +114,7 @@ extension W3C.XML.Entity.Expansion {
         _ source: [UInt8],
         into output: inout [UInt8],
         open: [String]
-    ) throws(W3C.XML.Parse.Error) {
+    ) throws(W3C.XML.Parse.Error.Reason) {
         var index = 0
 
         while index < source.count {
@@ -118,7 +122,7 @@ extension W3C.XML.Entity.Expansion {
             if byte == UInt8(ascii: "&"), let reference = Self.reference(in: source, at: index),
                 declarations.replacements[reference.name] != nil || declarations.external.contains(reference.name)
             {
-                try include(reference.name, inAttribute: true, into: &output, open: open)
+                try include(reference.name, at: index..<reference.end, inAttribute: true, into: &output, open: open)
                 index = reference.end
             } else if byte == UInt8(ascii: "\"") {
                 output.append(contentsOf: Swift::Array("&#34;".utf8))
@@ -135,10 +139,13 @@ extension W3C.XML.Entity.Expansion {
 
     mutating func include(
         _ name: String,
+        at written: Range<Int>,
         inAttribute: Bool,
         into output: inout [UInt8],
         open: [String]
-    ) throws(W3C.XML.Parse.Error) {
+    ) throws(W3C.XML.Parse.Error.Reason) {
+        if open.isEmpty { reference = written.lowerBound }
+
         guard let text = declarations.replacements[name] else {
             throw .externalEntity(name)
         }
@@ -164,10 +171,14 @@ extension W3C.XML.Entity.Expansion {
         if !inAttribute {
             try validate(name, replacement)
         }
+        let start = output.count
         output.append(contentsOf: replacement)
+        if open.isEmpty {
+            inclusions.append(W3C.XML.Entity.Inclusion(reference: written, expanded: start..<output.count))
+        }
     }
 
-    mutating func validate(_ name: String, _ replacement: [UInt8]) throws(W3C.XML.Parse.Error) {
+    mutating func validate(_ name: String, _ replacement: [UInt8]) throws(W3C.XML.Parse.Error.Reason) {
         guard !validated.contains(name) else { return }
 
         var wrapped = [Byte](utf8: "<x>")
@@ -175,7 +186,11 @@ extension W3C.XML.Entity.Expansion {
         wrapped.append(contentsOf: [Byte](utf8: "</x>"))
         var input = ArraySlice(wrapped)
 
-        _ = try W3C.XML.Parse.element(&input, depth: depth)
+        do throws(W3C.XML.Parse.Fault) {
+            _ = try W3C.XML.Parse.element(&input, depth: depth)
+        } catch {
+            throw error.reason
+        }
         guard input.xmlPeek() == nil else {
             throw .expected("well-formed replacement text for entity \(name)")
         }

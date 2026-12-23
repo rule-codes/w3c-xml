@@ -17,7 +17,7 @@ extension W3C.XML.Parse {
 extension W3C.XML.Parse.Start {
 
     @usableFromInline typealias Output = W3C.XML.Parse.StartTagOutput
-    @usableFromInline typealias Failure = W3C.XML.Parse.Error
+    @usableFromInline typealias Failure = W3C.XML.Parse.Error.Reason
 
     @usableFromInline
     func parse(_ input: inout Input) throws(Failure) -> Output {
@@ -64,15 +64,18 @@ extension W3C.XML.Parse.Start {
                 )
             }
 
+            let start = input.checkpoint
             let attr = try W3C.XML.Parse.Attribute<Input>().parse(&input)
 
             if attr.name.qualified == "xmlns" {
                 guard let namespace = W3C.XML.Namespace.declared(prefix: nil, value: attr.value) else {
+                    input.seek(to: start)
                     throw .invalidNamespaceName(attr.value)
                 }
                 namespaces.append(namespace)
             } else if attr.name.prefix == "xmlns" {
                 guard let namespace = W3C.XML.Namespace.declared(prefix: attr.name.local, value: attr.value) else {
+                    input.seek(to: start)
                     throw .invalidNamespaceName(attr.value)
                 }
                 namespaces.append(namespace)
@@ -82,6 +85,7 @@ extension W3C.XML.Parse.Start {
                     seenAttributes?.contains(attr.name.qualified)
                     ?? attributes.contains { $0.name.qualified == attr.name.qualified }
                 guard !isDuplicate else {
+                    input.seek(to: start)
                     throw .duplicateAttribute(name: attr.name.qualified)
                 }
                 seenAttributes?.insert(attr.name.qualified)

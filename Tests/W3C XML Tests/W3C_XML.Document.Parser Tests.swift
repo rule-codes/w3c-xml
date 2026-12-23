@@ -10,12 +10,14 @@ extension `W3C.XML.Document.Parser Tests` {
     struct `Strings and bytes` {
         @Test
         func `bytes with two roots are refused like a string`() {
-            #expect(throws: W3C.XML.Parse.Error.multipleRootElements) {
+            let first = #expect(throws: W3C.XML.Parse.Error.self) {
                 _ = try W3C.XML.Document(Array("<a/><b/>".utf8))
             }
-            #expect(throws: W3C.XML.Parse.Error.multipleRootElements) {
+            #expect(first?.reason == .multipleRootElements)
+            let second = #expect(throws: W3C.XML.Parse.Error.self) {
                 _ = try W3C.XML.Document("<a/><b/>")
             }
+            #expect(second?.reason == .multipleRootElements)
         }
 
         @Test
@@ -44,9 +46,10 @@ extension `W3C.XML.Document.Parser Tests` {
 
         @Test
         func `a malformed XML declaration reports its own error`() {
-            #expect(throws: W3C.XML.Parse.Error.expected("valid XML version (1.0 or 1.1)")) {
+            let error = #expect(throws: W3C.XML.Parse.Error.self) {
                 _ = try W3C.XML.Document(#"<?xml version="2.0"?><a/>"#)
             }
+            #expect(error?.reason == .expected("valid XML version (1.0 or 1.1)"))
         }
     }
 
@@ -64,18 +67,20 @@ extension `W3C.XML.Document.Parser Tests` {
         func `a refused document leaves the input as it was`() {
             let bytes = ArraySlice([Byte](utf8: "<a/><b/>"))
             var input = bytes
-            #expect(throws: W3C.XML.Parse.Error.multipleRootElements) {
+            let error = #expect(throws: W3C.XML.Parse.Error.self) {
                 _ = try W3C.XML.Document.Parser().parse(&input)
             }
+            #expect(error?.reason == .multipleRootElements)
             #expect(input == bytes)
         }
 
         @Test
         func `the parser holds its limit on depth`() {
             var input = ArraySlice([Byte](utf8: "<a><b/></a>"))
-            #expect(throws: W3C.XML.Parse.Error.depthExceeded(limit: 1)) {
+            let error = #expect(throws: W3C.XML.Parse.Error.self) {
                 _ = try W3C.XML.Document.Parser(depth: 1).parse(&input)
             }
+            #expect(error?.reason == .depthExceeded(limit: 1))
         }
     }
 

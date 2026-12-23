@@ -17,7 +17,7 @@ extension W3C.XML.Parse {
 extension W3C.XML.Parse.RequiredWhitespace {
 
     public typealias Output = Void
-    public typealias Failure = W3C.XML.Parse.Error
+    public typealias Failure = W3C.XML.Parse.Error.Reason
 
     @inlinable
     public func parse(_ input: inout Input) throws(Failure) {

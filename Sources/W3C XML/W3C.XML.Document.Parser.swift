@@ -29,22 +29,34 @@ extension W3C.XML.Document.Parser: Parsing {
     public typealias Failure = W3C.XML.Parse.Error
 
     public func parse(_ input: inout Input) throws(Failure) -> W3C.XML.Document {
+        var source = W3C.XML.Parse.Source(input)
+        do throws(W3C.XML.Parse.Fault) {
+            let document = try document(&source)
+            input = input[input.endIndex...]
+            return document
+        } catch {
+            throw source.error(error)
+        }
+    }
+
+    private func document(_ source: inout W3C.XML.Parse.Source) throws(W3C.XML.Parse.Fault) -> W3C.XML.Document {
         let levels = Int(clamping: depth)
-        var markup = input
+        var markup = source.input
         _ = markup.xmlSkipByteOrderMark()
         W3C.XML.Parse.Whitespace<ArraySlice<Byte>>().parse(&markup)
 
         var declaration: W3C.XML.Declaration?
         if startsWithDeclaration(markup) {
-            declaration = try W3C.XML.Parse.XMLDeclaration<ArraySlice<Byte>>().parse(&markup)
+            declaration = try W3C.XML.Parse.XMLDeclaration<ArraySlice<Byte>>().parse(locating: &markup)
         }
 
         var doctype: W3C.XML.Doctype?
+        var subset: (start: Input.Checkpoint, end: Input.Checkpoint)?
         var prologue: [W3C.XML.Content] = []
         while true {
             W3C.XML.Parse.Whitespace<ArraySlice<Byte>>().parse(&markup)
-            guard let byte = markup.xmlPeek() else { throw .missingRootElement }
-            guard byte == ASCII.Code.lessThanSign.byte else { throw .expected("<") }
+            guard let byte = markup.xmlPeek() else { throw W3C.XML.Parse.Fault(reason: .missingRootElement, offset: markup.startIndex) }
+            guard byte == ASCII.Code.lessThanSign.byte else { throw W3C.XML.Parse.Fault(reason: .expected("<"), offset: markup.startIndex) }
 
             let saved = markup.checkpoint
             _ = markup.next()
@@ -54,28 +66,51 @@ extension W3C.XML.Document.Parser: Parsing {
             markup.seek(to: saved)
 
             if next == ASCII.Code.questionMark.byte {
-                prologue.append(.instruction(try W3C.XML.Parse.ProcessingInstruction<ArraySlice<Byte>>().parse(&markup)))
+                prologue.append(.instruction(try W3C.XML.Parse.ProcessingInstruction<ArraySlice<Byte>>().parse(locating: &markup)))
             } else if next == ASCII.Code.exclamationPoint.byte, third == ASCII.Code.hyphen.byte {
-                prologue.append(.comment(try W3C.XML.Parse.Comment<ArraySlice<Byte>>().parse(&markup)))
+                prologue.append(.comment(try W3C.XML.Parse.Comment<ArraySlice<Byte>>().parse(locating: &markup)))
             } else if next == ASCII.Code.exclamationPoint.byte, third == ASCII.Code.D.byte {
-                guard doctype == nil else { throw .expected("one DOCTYPE") }
-                doctype = try W3C.XML.Parse.Doctype<ArraySlice<Byte>>().parse(&markup)
+                guard doctype == nil else { throw W3C.XML.Parse.Fault(reason: .expected("one DOCTYPE"), offset: markup.startIndex) }
+                do throws(W3C.XML.Parse.Error.Reason) {
+                    doctype = try W3C.XML.Parse.Doctype<ArraySlice<Byte>>().parse(&markup, subset: &subset)
+                } catch {
+                    throw W3C.XML.Parse.Fault(reason: error, offset: markup.startIndex)
+                }
             } else if next == ASCII.Code.exclamationPoint.byte {
-                throw .expected("comment or DOCTYPE")
+                throw W3C.XML.Parse.Fault(reason: .expected("comment or DOCTYPE"), offset: markup.startIndex)
             } else {
                 break
             }
         }
 
-        if let subset = doctype?.internalSubset {
-            let declarations = try W3C.XML.Entity.Declarations(subset: subset)
+        if let subset {
+            var written = source.input
+            written.seek(to: subset.end)
+            let end = written.startIndex
+            written.seek(to: subset.start)
+            written = written[..<end]
+            let declarations: W3C.XML.Entity.Declarations
+            do throws(W3C.XML.Parse.Fault) {
+                declarations = try W3C.XML.Entity.Declarations(
+                    subset: ArraySlice(written.map(\.bitPattern))
+                )
+            } catch {
+                throw W3C.XML.Parse.Fault(reason: error.reason, offset: written.startIndex + error.offset)
+            }
             if !declarations.isEmpty {
                 var expansion = W3C.XML.Entity.Expansion(
                     declarations: declarations,
                     limits: limits,
                     depth: levels
                 )
-                let expanded = try expansion.markup(markup.map(\.bitPattern))
+                let start = markup.startIndex
+                let expanded: [UInt8]
+                do throws(W3C.XML.Parse.Error.Reason) {
+                    expanded = try expansion.markup(markup.map(\.bitPattern))
+                } catch {
+                    throw W3C.XML.Parse.Fault(reason: error, offset: start + expansion.reference)
+                }
+                source.expand(from: start, expansion.inclusions)
                 markup = ArraySlice(expanded.map(Byte.init(bitPattern:)))
             }
         }
@@ -86,7 +121,7 @@ extension W3C.XML.Document.Parser: Parsing {
         while true {
             W3C.XML.Parse.Whitespace<ArraySlice<Byte>>().parse(&markup)
             guard let byte = markup.xmlPeek() else { break }
-            guard byte == ASCII.Code.lessThanSign.byte else { throw .expected("end of input") }
+            guard byte == ASCII.Code.lessThanSign.byte else { throw W3C.XML.Parse.Fault(reason: .expected("end of input"), offset: markup.startIndex) }
 
             let saved = markup.checkpoint
             _ = markup.next()
@@ -94,15 +129,14 @@ extension W3C.XML.Document.Parser: Parsing {
             markup.seek(to: saved)
 
             if next == ASCII.Code.questionMark.byte {
-                epilogue.append(.instruction(try W3C.XML.Parse.ProcessingInstruction<ArraySlice<Byte>>().parse(&markup)))
+                epilogue.append(.instruction(try W3C.XML.Parse.ProcessingInstruction<ArraySlice<Byte>>().parse(locating: &markup)))
             } else if next == ASCII.Code.exclamationPoint.byte {
-                epilogue.append(.comment(try W3C.XML.Parse.Comment<ArraySlice<Byte>>().parse(&markup)))
+                epilogue.append(.comment(try W3C.XML.Parse.Comment<ArraySlice<Byte>>().parse(locating: &markup)))
             } else {
-                throw .multipleRootElements
+                throw W3C.XML.Parse.Fault(reason: .multipleRootElements, offset: markup.startIndex)
             }
         }
 
-        input = input[input.endIndex...]
         return W3C.XML.Document(
             declaration: declaration,
             doctype: doctype,

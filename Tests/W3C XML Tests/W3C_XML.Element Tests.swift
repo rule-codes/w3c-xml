@@ -44,9 +44,10 @@ struct `W3C.XML.Element Tests` {
     @Test
     func `a fragment deeper than the limit is refused`() throws {
         #expect(try W3C.XML.fragment("<a><b/></a>").children.count == 1)
-        #expect(throws: W3C.XML.Parse.Error.depthExceeded(limit: 1)) {
+        let error = #expect(throws: W3C.XML.Parse.Error.self) {
             _ = try W3C.XML.fragment("<a><b/></a>", depth: 1)
         }
+        #expect(error?.reason == .depthExceeded(limit: 1))
     }
 
     @Test
@@ -64,9 +65,10 @@ struct `W3C.XML.Element Tests` {
 
     @Test
     func `the failure inside a child element is the one thrown`() {
-        #expect(throws: W3C.XML.Parse.Error.mismatchedTags(open: "b", close: "c")) {
+        let error = #expect(throws: W3C.XML.Parse.Error.self) {
             _ = try W3C.XML.fragment("<a><b></c></a>")
         }
+        #expect(error?.reason == .mismatchedTags(open: "b", close: "c"))
     }
 
     @Test
@@ -74,9 +76,10 @@ struct `W3C.XML.Element Tests` {
         for count in [1, 7, 8, 9, 20] {
             let attributes = (0..<count).map { "a\($0)=\"\"" }.joined(separator: " ")
             for repeated in ["a0", "a\(count - 1)"] {
-                #expect(throws: W3C.XML.Parse.Error.duplicateAttribute(name: repeated)) {
+                let error = #expect(throws: W3C.XML.Parse.Error.self) {
                     _ = try W3C.XML.fragment("<t \(attributes) \(repeated)=\"\"/>")
                 }
+                #expect(error?.reason == .duplicateAttribute(name: repeated))
             }
         }
     }

@@ -17,7 +17,7 @@ extension W3C.XML.Parse {
 extension W3C.XML.Parse.XMLDeclaration {
 
     public typealias Output = W3C.XML.Declaration
-    public typealias Failure = W3C.XML.Parse.Error
+    public typealias Failure = W3C.XML.Parse.Error.Reason
 
     @inlinable
     public func parse(_ input: inout Input) throws(Failure) -> Output {
@@ -34,12 +34,16 @@ extension W3C.XML.Parse.XMLDeclaration {
         try W3C.XML.Parse.expectLiteral(&input, "=")
         W3C.XML.Parse.Whitespace<Input>().parse(&input)
 
+        let versionStart = input.checkpoint
         let versionString = try parseQuotedValue(&input)
         let version: W3C.XML.Declaration.Version
         switch versionString {
         case "1.0": version = .v1_0
         case "1.1": version = .v1_1
-        default: throw .expected("valid XML version (1.0 or 1.1)")
+
+        default:
+            input.seek(to: versionStart)
+            throw .expected("valid XML version (1.0 or 1.1)")
         }
 
         var encoding: String? = nil
@@ -57,11 +61,15 @@ extension W3C.XML.Parse.XMLDeclaration {
             W3C.XML.Parse.Whitespace<Input>().parse(&input)
             try W3C.XML.Parse.expectLiteral(&input, "=")
             W3C.XML.Parse.Whitespace<Input>().parse(&input)
+            let valueStart = input.checkpoint
             let value = try parseQuotedValue(&input)
             switch value {
             case "yes": standalone = true
             case "no": standalone = false
-            default: throw .expected("'yes' or 'no'")
+
+            default:
+                input.seek(to: valueStart)
+                throw .expected("'yes' or 'no'")
             }
         }
 

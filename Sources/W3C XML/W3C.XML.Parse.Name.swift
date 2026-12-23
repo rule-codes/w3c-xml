@@ -17,11 +17,12 @@ extension W3C.XML.Parse {
 extension W3C.XML.Parse.Name {
 
     public typealias Output = W3C.XML.Name
-    public typealias Failure = W3C.XML.Parse.Error
+    public typealias Failure = W3C.XML.Parse.Error.Reason
 
     @inlinable
     public func parse(_ input: inout Input) throws(Failure) -> Output {
         var qualified = ""
+        let start = input.checkpoint
 
         guard let first = input.xmlPeek() else {
             throw .unexpectedEndOfInput(expected: "name")
@@ -33,6 +34,7 @@ extension W3C.XML.Parse.Name {
 
             let scalar = try consumeUTF8Scalar(&input)
             guard W3C.XML.isNameStartChar(scalar) else {
+                input.seek(to: start)
                 throw .invalidName
             }
             qualified.unicodeScalars.append(scalar)
@@ -98,11 +100,13 @@ extension W3C.XML.Parse.Name {
             throw .invalidName
         }
 
+        let start = input.checkpoint
         _ = try input.xmlTake(expected: "character")
         var scalarValue = value
 
         for _ in 1..<byteCount {
             guard let cont = input.xmlPeek(), cont.bitPattern & 0xC0 == 0x80 else {
+                input.seek(to: start)
                 throw .invalidName
             }
             scalarValue = (scalarValue << 6) | UInt32(cont.bitPattern & 0x3F)
@@ -111,6 +115,7 @@ extension W3C.XML.Parse.Name {
 
         let least: UInt32 = byteCount == 2 ? 0x80 : byteCount == 3 ? 0x800 : 0x10000
         guard scalarValue >= least, let scalar = Unicode.Scalar(scalarValue) else {
+            input.seek(to: start)
             throw .invalidName
         }
 
