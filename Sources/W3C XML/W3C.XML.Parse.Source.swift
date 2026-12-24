@@ -42,20 +42,19 @@ extension W3C.XML.Parse.Source {
     }
 
     func error(_ fault: W3C.XML.Parse.Fault) -> W3C.XML.Parse.Error {
-        let lines = Text.Line.Map(scanning: Swift::Array(text))
-        return W3C.XML.Parse.Error(
+        W3C.XML.Parse.Error(
             reason: fault.reason,
-            position: position(of: fault.offset, in: lines),
-            opening: fault.opening.map { position(of: $0, in: lines) }
+            position: position(of: fault.offset),
+            opening: fault.opening.map { position(of: $0) }
         )
     }
 
-    private func position(of index: Int, in lines: Text.Line.Map) -> Lexer.Position {
+    private func position(of index: Int) -> Lexer.Position {
         let read = written(index) - text.startIndex
         let offset = encoding?.text(of: input, upTo: read).offset ?? 0
         return Lexer.Position(
             offset: Text.Position(_unchecked: Ordinal(UInt(offset))),
-            location: lines.location(for: Text.Position(_unchecked: Ordinal(UInt(read))))
+            location: Text.Location(of: Text.Position(_unchecked: Ordinal(UInt(read))), scanning: text)
         )
     }
 
