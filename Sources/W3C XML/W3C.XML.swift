@@ -76,3 +76,17 @@ extension W3C.XML {
             || (v >= 0xE000 && v <= 0xFFFD) || (v >= 0x10000 && v <= 0x10FFFF)
     }
 }
+
+extension W3C.XML {
+
+    @usableFromInline
+    static let publicIdentifierPunctuation = Set([Byte](utf8: " \r\n-'()+,./:=?;!*#@$_%"))
+
+    @inlinable
+    package static func isPublicIdentifierChar(_ byte: Byte) -> Bool {
+        (ASCII.Code.A.byte.bitPattern...ASCII.Code.Z.byte.bitPattern).contains(byte.bitPattern)
+            || (ASCII.Code.a.byte.bitPattern...ASCII.Code.z.byte.bitPattern).contains(byte.bitPattern)
+            || (ASCII.Code.`0`.byte.bitPattern...ASCII.Code.`9`.byte.bitPattern).contains(byte.bitPattern)
+            || publicIdentifierPunctuation.contains(byte)
+    }
+}

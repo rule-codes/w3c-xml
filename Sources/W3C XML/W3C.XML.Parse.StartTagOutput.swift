@@ -24,6 +24,10 @@ extension W3C.XML.Parse.StartTagOutput {
 
     mutating func append(_ attribute: W3C.XML.Attribute) throws(W3C.XML.Parse.Error.Reason) {
         let name = attribute.name.qualified
+        guard !contains(attribute.name) else {
+            throw .duplicateAttribute(name: name)
+        }
+
         if name == "xmlns" || attribute.name.prefix == "xmlns" {
             let prefix = name == "xmlns" ? nil : attribute.name.local
             guard let namespace = W3C.XML.Namespace.declared(prefix: prefix, value: attribute.value) else {
@@ -33,9 +37,6 @@ extension W3C.XML.Parse.StartTagOutput {
             return
         }
 
-        guard !contains(attribute.name) else {
-            throw .duplicateAttribute(name: name)
-        }
         if seen == nil, attributes.count == 8 {
             seen = Swift::Set(attributes.map(\.name.qualified))
         }

@@ -63,7 +63,7 @@ extension W3C.XML.Parse.Doctype {
 
         if matchLiteral(&input, "PUBLIC") {
             try W3C.XML.Parse.RequiredWhitespace<Input>().parse(&input)
-            publicID = try parseQuotedValue(&input)
+            publicID = try parseQuotedValue(&input, allowing: W3C.XML.isPublicIdentifierChar)
             try W3C.XML.Parse.RequiredWhitespace<Input>().parse(&input)
             systemID = try parseQuotedValue(&input)
         } else if matchLiteral(&input, "SYSTEM") {
@@ -119,7 +119,10 @@ extension W3C.XML.Parse.Doctype {
     }
 
     @inlinable
-    package func parseQuotedValue(_ input: inout Input) throws(Failure) -> String {
+    package func parseQuotedValue(
+        _ input: inout Input,
+        allowing isAllowed: (Byte) -> Bool = { _ in true }
+    ) throws(Failure) -> String {
         guard let quote = input.xmlPeek(),
             quote == ASCII.Code.quotationMark.byte || quote == ASCII.Code.apostrophe.byte
         else {
@@ -129,6 +132,7 @@ extension W3C.XML.Parse.Doctype {
 
         var bytes: [Byte] = []
         while let byte = input.xmlPeek(), byte != quote {
+            guard isAllowed(byte) else { throw .expected("a character of a public identifier") }
             bytes.append(try input.xmlTake(expected: "character"))
         }
 

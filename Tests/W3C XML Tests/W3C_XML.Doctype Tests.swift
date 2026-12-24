@@ -11,6 +11,17 @@ struct `W3C.XML.Doctype Tests` {
         #expect(document.doctype == W3C.XML.Doctype(name: "a", publicID: "p", systemID: "s"))
     }
 
+    @Test(arguments: ["&", "<", ">", "\"", "[", "é", "\t"])
+    func `a public identifier takes only the characters of production 13`(character: String) throws {
+        let allowed = "-//A//B c'd()+,./:=?;!*#@$_%\n9"
+        #expect(try W3C.XML.Document("<!DOCTYPE a PUBLIC \"\(allowed)\" \"&\"><a/>").doctype?.publicID == allowed)
+        let error = #expect(throws: W3C.XML.Parse.Error.self) {
+            _ = try W3C.XML.Document("<!DOCTYPE a PUBLIC '-//\(character)' 's'><a/>")
+        }
+        #expect(error?.reason == .expected("a character of a public identifier"))
+        #expect(error.map { UInt($0.position.location.column) } == 24)
+    }
+
     @Test(arguments: [
         W3C.XML.Doctype(name: "a"),
         W3C.XML.Doctype(name: "a", publicID: "p", systemID: "s"),

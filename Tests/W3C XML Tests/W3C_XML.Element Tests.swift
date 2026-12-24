@@ -84,6 +84,14 @@ struct `W3C.XML.Element Tests` {
         }
     }
 
+    @Test(arguments: ["xmlns", "xmlns:p"])
+    func `a repeated namespace declaration is refused as any attribute`(name: String) {
+        let error = #expect(throws: W3C.XML.Parse.Error.self) {
+            _ = try W3C.XML.fragment("<t \(name)='u' a='1' \(name)='u'/>")
+        }
+        #expect(error?.reason == .duplicateAttribute(name: name))
+    }
+
     @Test
     func `names, values and text outside ASCII are read as they stand`() throws {
         let element = try W3C.XML.fragment("<é ü=\"naïve ü\">Grüße, 世界 &amp; ]] 😀</é>")
