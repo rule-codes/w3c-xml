@@ -7,13 +7,22 @@ enum `W3C.XML.Parse.Attribute Tests` {}
 
 extension `W3C.XML.Parse.Attribute Tests` {
     @Suite
-    struct `White space` {
+    struct `Well-formedness` {
         @Test
         func `an attribute without white space before it is an error`() {
             #expect {
                 try W3C.XML.Document("<a b='1'c='2'/>")
             } throws: { error in
                 (error as? W3C.XML.Parse.Error)?.reason == .expected("white space before an attribute")
+            }
+        }
+
+        @Test(arguments: ["xmlns", "xmlns:p", "b"])
+        func `an attribute stands once in a tag, a namespace declaration too`(_ name: String) {
+            #expect {
+                try W3C.XML.Document("<a \(name)='u' \(name)='v'/>")
+            } throws: { error in
+                (error as? W3C.XML.Parse.Error)?.reason == .duplicateAttribute(name: name)
             }
         }
 
