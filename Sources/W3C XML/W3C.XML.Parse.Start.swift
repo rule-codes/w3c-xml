@@ -36,6 +36,7 @@ extension W3C.XML.Parse.Start {
         var output = Output(name: name)
 
         while true {
+            let isSpaced = input.xmlPeek().map(W3C.XML.isWhitespace) == true
             W3C.XML.Parse.Whitespace<Input>().parse(&input)
 
             guard let byte = input.xmlPeek() else {
@@ -56,6 +57,8 @@ extension W3C.XML.Parse.Start {
                 }
                 return output
             }
+
+            guard isSpaced else { throw .expected("white space before an attribute") }
 
             let start = input.checkpoint
             let attribute = try W3C.XML.Parse.Attribute<Input>().parse(&input)

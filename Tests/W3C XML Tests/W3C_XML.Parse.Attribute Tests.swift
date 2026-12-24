@@ -7,6 +7,23 @@ enum `W3C.XML.Parse.Attribute Tests` {}
 
 extension `W3C.XML.Parse.Attribute Tests` {
     @Suite
+    struct `White space` {
+        @Test
+        func `an attribute without white space before it is an error`() {
+            #expect {
+                try W3C.XML.Document("<a b='1'c='2'/>")
+            } throws: { error in
+                (error as? W3C.XML.Parse.Error)?.reason == .expected("white space before an attribute")
+            }
+        }
+
+        @Test
+        func `white space may stand before the end of a tag`() throws {
+            #expect(try W3C.XML.Document("<a b='1'\n c='2' ><b /></a>").root.attribute("c") == "2")
+        }
+    }
+
+    @Suite
     struct `UTF-8 values` {
         @Test
         func `a non-ASCII attribute value decodes as UTF-8`() throws {
