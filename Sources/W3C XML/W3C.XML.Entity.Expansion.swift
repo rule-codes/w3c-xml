@@ -125,10 +125,10 @@ extension W3C.XML.Entity.Expansion {
                 try include(reference.name, at: index..<reference.end, inAttribute: true, into: &output, open: open)
                 index = reference.end
             } else if byte == UInt8(ascii: "\"") {
-                output.append(contentsOf: Swift::Array("&#34;".utf8))
+                output.append(contentsOf: "&#34;".utf8)
                 index += 1
             } else if byte == UInt8(ascii: "'") {
-                output.append(contentsOf: Swift::Array("&#39;".utf8))
+                output.append(contentsOf: "&#39;".utf8)
                 index += 1
             } else {
                 output.append(byte)

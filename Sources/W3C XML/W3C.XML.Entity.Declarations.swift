@@ -136,7 +136,7 @@ extension W3C.XML.Entity.Declarations {
                 guard let scalar = W3C.XML.Entity.numeric(reference) else {
                     throw W3C.XML.Parse.Fault(reason: .invalidCharacterReference("&#\(reference);"), offset: index)
                 }
-                result.append(contentsOf: Swift::Array(String(scalar).utf8))
+                result.append(contentsOf: String(scalar).utf8)
             } else {
                 let end = try name(body, from: body.startIndex).end
                 guard end == body.endIndex else {
