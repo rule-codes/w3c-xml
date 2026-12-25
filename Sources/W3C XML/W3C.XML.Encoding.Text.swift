@@ -17,6 +17,8 @@ extension W3C.XML.Encoding {
 
         private var followsReturn = false
 
+        private var output: [Byte] = []
+
         init(_ bytes: W3C.XML.Parse.ByteInput, offset: Int, end: Int) {
             self.bytes = bytes
             self.offset = offset
@@ -27,24 +29,108 @@ extension W3C.XML.Encoding {
 
 extension W3C.XML.Encoding.Text {
 
+    mutating func reserve(_ capacity: Int) {
+        output.reserveCapacity(capacity)
+        output.append(contentsOf: bytes)
+    }
+
+    mutating func finish() {
+        bytes = output[...]
+    }
+
     mutating func append(_ scalar: Unicode.Scalar, width: Int) -> Bool {
         let endsReturn = followsReturn && scalar == "\n"
-        guard bytes.count < end || endsReturn else { return false }
+        guard output.count < end || endsReturn else { return false }
         guard W3C.XML.isChar(scalar) else {
             reason = .forbiddenCharacter(scalar)
             return false
         }
 
         if scalar == "\r" {
-            bytes.append(ASCII.Code.lf.byte)
+            output.append(ASCII.Code.lf.byte)
         } else if !endsReturn {
-            for unit in scalar.utf8 {
-                bytes.append(Byte(bitPattern: unit))
+            if scalar.isASCII {
+                output.append(Byte(bitPattern: UInt8(truncatingIfNeeded: scalar.value)))
+            } else {
+                for unit in scalar.utf8 {
+                    output.append(Byte(bitPattern: unit))
+                }
             }
         }
         followsReturn = scalar == "\r"
         offset += width
         return true
+    }
+
+    mutating func append(utf8 source: W3C.XML.Parse.ByteInput) {
+        let room = end - output.count
+        var written = 0
+        var index = source.startIndex
+        var run = index
+        while index < source.endIndex {
+            let lead = source[index].bitPattern
+            var width = 1
+            if lead >= 0x80 {
+                guard let length = Self.width(of: source[index...]) else {
+                    reason = .invalidBytes(.utf8)
+                    break
+                }
+                width = length
+            }
+            let endsReturn = followsReturn && lead == 0x0A
+            guard written < room || endsReturn else { break }
+            if let scalar = Self.forbidden(in: source[index...]) {
+                reason = .forbiddenCharacter(scalar)
+                break
+            }
+            if lead == 0x0D || endsReturn {
+                output.append(contentsOf: source[run..<index])
+                run = index + 1
+                if !endsReturn {
+                    output.append(ASCII.Code.lf.byte)
+                    written += 1
+                }
+            } else {
+                written += width
+            }
+            followsReturn = lead == 0x0D
+            index += width
+        }
+        output.append(contentsOf: source[run..<index])
+        offset += index - source.startIndex
+    }
+
+    private static func width(of bytes: W3C.XML.Parse.ByteInput) -> Int? {
+        let width: Int
+        let second: ClosedRange<UInt8>
+        switch bytes[bytes.startIndex].bitPattern {
+        case 0xC2...0xDF: (width, second) = (2, 0x80...0xBF)
+        case 0xE0: (width, second) = (3, 0xA0...0xBF)
+        case 0xE1...0xEC, 0xEE, 0xEF: (width, second) = (3, 0x80...0xBF)
+        case 0xED: (width, second) = (3, 0x80...0x9F)
+        case 0xF0: (width, second) = (4, 0x90...0xBF)
+        case 0xF1...0xF3: (width, second) = (4, 0x80...0xBF)
+        case 0xF4: (width, second) = (4, 0x80...0x8F)
+        default: return nil
+        }
+        guard bytes.count >= width, second.contains(bytes[bytes.startIndex + 1].bitPattern) else { return nil }
+        for index in bytes.startIndex + 2..<bytes.startIndex + width where bytes[index].bitPattern & 0xC0 != 0x80 {
+            return nil
+        }
+        return width
+    }
+
+    private static func forbidden(in bytes: W3C.XML.Parse.ByteInput) -> Unicode.Scalar? {
+        let lead = bytes[bytes.startIndex].bitPattern
+        if lead < 0x20 {
+            return lead == 0x09 || lead == 0x0A || lead == 0x0D ? nil : Unicode.Scalar(lead)
+        }
+        guard lead == 0xEF, bytes[bytes.startIndex + 1].bitPattern == 0xBF else { return nil }
+        return switch bytes[bytes.startIndex + 2].bitPattern {
+        case 0xBE: "\u{FFFE}"
+        case 0xBF: "\u{FFFF}"
+        default: nil
+        }
     }
 }
 
@@ -58,8 +144,9 @@ extension W3C.XML.Encoding {
                 source = source.dropFirst(2)
             }
             var text = Text([], offset: source.startIndex - entity.startIndex, end: end)
-            text.bytes.reserveCapacity(source.count / 2)
+            text.reserve(source.count / 2)
             decode(units(of: source), as: UTF16.self, into: &text)
+            text.finish()
             if text.reason == nil, !source.count.isMultiple(of: 2) {
                 text.reason = .invalidBytes(self)
             }
@@ -78,7 +165,7 @@ extension W3C.XML.Encoding {
         var text = Text(plain, offset: plain.endIndex - entity.startIndex, end: end)
         guard plain.count < end, start < source.endIndex else { return text }
 
-        text.bytes.reserveCapacity(source.count)
+        text.reserve(source.count)
         let rest = source[start...].lazy.map { $0.bitPattern }
         switch self {
         case .iso8859_1:
@@ -90,8 +177,9 @@ extension W3C.XML.Encoding {
             decode(rest, as: Unicode.ASCII.self, into: &text)
 
         case .utf8, .utf16be, .utf16le:
-            decode(rest, as: UTF8.self, into: &text)
+            text.append(utf8: source[start...])
         }
+        text.finish()
         return text
     }
 

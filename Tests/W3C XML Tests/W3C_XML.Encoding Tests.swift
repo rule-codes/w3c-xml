@@ -14,6 +14,11 @@ extension `W3C.XML.Encoding Tests` {
         }
     }
 
+    static let ill: [[UInt8]] = [
+        [0xC1, 0x81], [0xE0, 0x80, 0x80], [0xED, 0xA0, 0x80], [0xF0, 0x80, 0x80, 0x80], [0xF4, 0x90, 0x80, 0x80],
+        [0xF5, 0x80, 0x80, 0x80], [0x80], [0xE2, 0x82], [0xE2, 0x82, 0x28],
+    ]
+
     static func latin1(_ text: String) -> [UInt8] {
         text.utf16.map { UInt8(truncatingIfNeeded: $0) }
     }
@@ -85,6 +90,32 @@ extension `W3C.XML.Encoding Tests` {
                 latin1("<?xml version='1.0' encoding='ISO-8859-1'?><a>\u{80}é\u{FF}</a>")
             )
             #expect(document.root.textContent == "\u{80}é\u{FF}")
+        }
+
+        @Test
+        func `UTF-8 reads every width and every end of line`() throws {
+            let written: String = "<a>\r\né\r\r\n€\n\r\u{1F600}\u{7F}\u{85}\u{FFFD}\r</a>"
+            let read: String = "\né\n\n€\n\n\u{1F600}\u{7F}\u{85}\u{FFFD}\n"
+            let document = try W3C.XML.Document([UInt8](written.utf8))
+            #expect(document.root.textContent == read)
+        }
+
+        @Test(arguments: `W3C.XML.Encoding Tests`.ill)
+        func `bytes that are no UTF-8 are refused where they start`(bytes: [UInt8]) {
+            #expect(
+                Fixture.failure { () throws(W3C.XML.Parse.Error) in
+                    _ = try W3C.XML.Document([0x3C, 0x61, 0x3E] + bytes)
+                } == Fixture.Failure(reason: .invalidBytes(.utf8), offset: 3)
+            )
+        }
+
+        @Test(arguments: ["\u{1}", "\u{FFFE}", "\u{FFFF}"] as [Unicode.Scalar])
+        func `a character that XML does not allow is refused`(character: Unicode.Scalar) {
+            #expect(
+                Fixture.reason { () throws(W3C.XML.Parse.Error) in
+                    _ = try W3C.XML.Document("<a>\(Character(character))</a>")
+                } == .forbiddenCharacter(character)
+            )
         }
 
         @Test

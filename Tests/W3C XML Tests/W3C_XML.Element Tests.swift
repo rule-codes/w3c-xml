@@ -113,4 +113,11 @@ struct `W3C.XML.Element Tests` {
             _ = try W3C.XML.Document([0x3C, 0xC1, 0xA1, 0x2F, 0x3E] as [UInt8])
         }
     }
+
+    @Test
+    func `a name is split at its colon whatever follows the colon`() {
+        let name = W3C.XML.Name("p:\u{301}a")
+        #expect(name.prefix == "p")
+        #expect(name.local == "\u{301}a")
+    }
 }
