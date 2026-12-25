@@ -1,5 +1,6 @@
 import Byte
 public import Cardinal
+import Cursor
 import Parser
 public import W3C
 

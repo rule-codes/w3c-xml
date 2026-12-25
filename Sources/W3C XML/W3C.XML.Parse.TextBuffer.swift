@@ -39,7 +39,7 @@ extension W3C.XML.Parse.TextBuffer {
 
     private mutating func decodePending() {
         guard !pending.isEmpty else { return }
-        text += String(decoding: pending.lazy.map(\.bitPattern), as: UTF8.self)
+        text += String(decoding: pending.lazy.map { $0.bitPattern }, as: UTF8.self)
         pending.removeAll(keepingCapacity: true)
     }
 }

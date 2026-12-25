@@ -103,7 +103,7 @@ extension W3C.XML.Document.Parser: Parsing {
             written = written[..<end]
             do throws(W3C.XML.Parse.Fault) {
                 try declarations.read(
-                    ArraySlice(written.map(\.bitPattern)),
+                    ArraySlice(written.map { $0.bitPattern }),
                     isStandalone: declaration?.standalone == true,
                     limits: limits,
                     depth: levels
@@ -120,7 +120,7 @@ extension W3C.XML.Document.Parser: Parsing {
                 let start = markup.startIndex
                 let expanded: [UInt8]
                 do throws(W3C.XML.Parse.Error.Reason) {
-                    expanded = try expansion.markup(markup.map(\.bitPattern))
+                    expanded = try expansion.markup(markup.map { $0.bitPattern })
                 } catch {
                     throw W3C.XML.Parse.Fault(reason: error, offset: start + expansion.reference)
                 }

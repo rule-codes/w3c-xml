@@ -29,7 +29,7 @@ extension W3C.XML.Declaration {
 
     static func opens(_ markup: W3C.XML.Parse.ByteInput) -> Bool {
         let opening = "<?xml".utf8
-        guard markup.lazy.map(\.bitPattern).starts(with: opening) else { return false }
+        guard markup.lazy.map({ $0.bitPattern }).starts(with: opening) else { return false }
         return markup.dropFirst(opening.count).first.map { W3C.XML.isWhitespace($0) } ?? false
     }
 }

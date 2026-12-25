@@ -38,7 +38,7 @@ extension W3C.XML.Parse.StartTagOutput {
         }
 
         if seen == nil, attributes.count == 8 {
-            seen = Swift::Set(attributes.map(\.name.qualified))
+            seen = Swift::Set(attributes.map { $0.name.qualified })
         }
         seen?.insert(name)
         attributes.append(attribute)

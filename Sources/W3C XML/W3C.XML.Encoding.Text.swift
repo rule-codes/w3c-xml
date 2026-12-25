@@ -79,7 +79,7 @@ extension W3C.XML.Encoding {
         guard plain.count < end, start < source.endIndex else { return text }
 
         text.bytes.reserveCapacity(source.count)
-        let rest = source[start...].lazy.map(\.bitPattern)
+        let rest = source[start...].lazy.map { $0.bitPattern }
         switch self {
         case .iso8859_1:
             for value in rest {

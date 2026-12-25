@@ -45,7 +45,7 @@ extension W3C.XML.Element {
         from scope: W3C.XML.Namespace.Scope,
         bound: Set<String?>
     ) {
-        let bound = bound.union(namespaces.map(\.prefix))
+        let bound = bound.union(namespaces.map { $0.prefix })
         func declare(_ prefix: String?) {
             guard prefix != W3C.XML.Namespace.xml.prefix, !bound.contains(prefix),
                 !declarations.contains(where: { $0.prefix == prefix }),
