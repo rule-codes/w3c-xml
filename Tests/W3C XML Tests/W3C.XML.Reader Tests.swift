@@ -1,0 +1,304 @@
+import Byte
+import Lexer
+import Testing
+
+@testable import W3C_XML
+
+@Suite
+struct `W3C.XML.Reader Tests` {
+
+    static let documents: [String] = [
+        "<root/>",
+        "<root></root>",
+        #"<?xml version="1.0"?><greeting>Hello, world!</greeting>"#,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<a>\n  <b x=\"1\" y='2'>t</b>\n  <b/>\n</a>\n",
+        "<?xml version=\"1.0\"?>\n<!DOCTYPE greeting [\n  <!ELEMENT greeting (#PCDATA)>\n]>\n<greeting>Hello, world!</greeting>",
+        "<greeting><![CDATA[<greeting>Hello, world!</greeting>]]></greeting>",
+        "<!-- declarations for <head> & <body> --><a><!--b--><?pi data?></a><?after?><!--end-->",
+        #"<?xml-stylesheet href="s.xsl"?><r xmlns="urn:a" xmlns:p="urn:b"><p:c p:d="&lt;&#x41;"/></r>"#,
+        "<r>&lt;&gt;&amp;&apos;&quot;&#60;&#x3E;é€𝄞</r>",
+        "<élan naïve='café'>über</élan>",
+        "<r>\r\nline\rtwo\n</r>",
+        "<!DOCTYPE r [<!ENTITY e \"<b>x</b>\"><!ENTITY t \"text\">]><r a=\"&t;\">a&e;b&t;</r>",
+        "<!DOCTYPE r [<!ENTITY n \"\">]><r>&n;</r>",
+        "<!DOCTYPE r [<!ENTITY example \"<p>An ampersand (&#38;#38;) may be escaped numerically (&#38;#38;#38;) or with a general entity (&amp;amp;).</p>\">]><r>&example;</r>",
+        "<!DOCTYPE r [<!ATTLIST r id NMTOKEN \"d\" c CDATA #IMPLIED><!-- ]> --><?p ]>?>]><r/>",
+        "<!DOCTYPE r SYSTEM \"r>.dtd\"><r/>",
+    ]
+
+    static let faults: [String] = [
+        "",
+        "   ",
+        "text",
+        "<r>",
+        "<r><a>1</a>",
+        "<r><a>1</a><b>2</a></r>",
+        "<r></other>",
+        "<r/><s/>",
+        "<r/>text",
+        "<r/></r>",
+        " <?xml version=\"1.0\"?><r/>",
+        "<?xml version=\"2.0\"?><r/>",
+        "<r a=\"1\" a=\"2\"/>",
+        "<r a=\"<\"/>",
+        "<r a=1/>",
+        "<r <s/></r>",
+        "<r>&nbsp;</r>",
+        "<r>&amp</r>",
+        "<r>]]></r>",
+        "<r><!-- B+, B, or B---></r>",
+        "<r><!-- open</r>",
+        "<r><![CDATA[x</r>",
+        "<r><!x></r>",
+        "<![CDATA[x]]><r/>",
+        "<!DOCTYPE r><!DOCTYPE r><r/>",
+        "<!DOCTYPE r [<!BAD>]><r/>",
+        "<!DOCTYPE r [<!ENTITY a \"&a;\">]><r>&a;</r>",
+        "<!DOCTYPE r [<!ENTITY a SYSTEM \"a\">]>\n<r>&a;</r>",
+        "<!DOCTYPE r [<!ENTITY a \"<b>\">]><r>x &a;</r>",
+        "<!DOCTYPE r [<!ENTITY a \"<b></c>\">]><r>\n &a;</r>",
+        "<r>a\u{1}b</r>",
+        "<r>\r\n\r\n<s></t></r>",
+        "<?xml version=\"1.0\" encoding=\"EBCDIC\"?><r/>",
+    ]
+
+    @Test(arguments: documents)
+    func `reads what the tree parser reads, whole or in pieces`(document: String) throws {
+        let bytes = Self.bytes(document)
+        let tree = try W3C.XML.Document(document)
+        let expected = Self.events(tree)
+        for size in Self.sizes(bytes.count) {
+            let outcome = Self.read(bytes, size: size)
+            #expect(outcome.failure == nil, "piece size \(size)")
+            #expect(outcome.events.map(\.event) == expected, "piece size \(size)")
+        }
+    }
+
+    @Test(arguments: documents)
+    func `gives the same positions for every piece size`(document: String) {
+        let bytes = Self.bytes(document)
+        let whole = Self.read(bytes, size: Swift::max(bytes.count, 1)).events.map(\.position)
+        for size in Self.sizes(bytes.count) {
+            #expect(Self.read(bytes, size: size).events.map(\.position) == whole, "piece size \(size)")
+        }
+    }
+
+    @Test(arguments: faults)
+    func `fails as the tree parser fails, whole or in pieces`(document: String) {
+        let bytes = Self.bytes(document)
+        var expected: W3C.XML.Parse.Error?
+        do throws(W3C.XML.Parse.Error) {
+            var input = bytes[...]
+            _ = try W3C.XML.Document.Parser().parse(&input)
+        } catch {
+            expected = error
+        }
+        #expect(expected != nil)
+        for size in Self.sizes(bytes.count) {
+            #expect(Self.read(bytes, size: size).failure == expected, "piece size \(size)")
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func `reads UTF-16 with positions in source bytes`(isLittleEndian: Bool) throws {
+        let text = "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n<r a=\"é\">𝄞<s/></r>"
+        var bytes: [Byte] = []
+        for unit in [0xFEFF] + Swift::Array(text.utf16) {
+            let high = Byte(bitPattern: UInt8(unit >> 8))
+            let low = Byte(bitPattern: UInt8(unit & 0xFF))
+            bytes += isLittleEndian ? [low, high] : [high, low]
+        }
+        var input = bytes[...]
+        let tree = try W3C.XML.Document.Parser().parse(&input)
+        for size in Self.sizes(bytes.count) {
+            let outcome = Self.read(bytes, size: size)
+            #expect(outcome.failure == nil)
+            #expect(outcome.events.map(\.event) == Self.events(tree))
+            #expect(outcome.events.last.map { $0.position.offset.description } == "\(bytes.count - 8)")
+        }
+    }
+
+    @Test
+    func `reads ISO 8859-1`() {
+        let bytes =
+            Self.bytes("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><r>") + [Byte(bitPattern: 0xE9)]
+            + Self.bytes("</r>")
+        for size in Self.sizes(bytes.count) {
+            #expect(Self.read(bytes, size: size).events.map(\.event).contains(.text("é")))
+        }
+    }
+
+    @Test
+    func `reads bytes in the encoding it is told`() throws {
+        var reader = W3C.XML.Reader(encoding: .iso8859_1)
+        reader.append(Self.bytes("<r>") + [Byte(bitPattern: 0xE9)] + Self.bytes("</r>"))
+        reader.finish()
+        _ = try reader.next()
+        #expect(try reader.next() == .text("é"))
+        var marked = W3C.XML.Reader(encoding: .utf8)
+        marked.append([0xEF, 0xBB, 0xBF].map { Byte(bitPattern: $0) } + Self.bytes("<r/>"))
+        marked.finish()
+        _ = try marked.next()
+        #expect(marked.position.offset.description == "3")
+    }
+
+    @Test
+    func `gives what precedes a fault before the fault`() {
+        let outcome = Self.read(Self.bytes("<r><a>1</a><b>2</a></r>"), size: 3)
+        #expect(
+            outcome.events.map(\.event) == [
+                .start(name: "r", attributes: [], namespaces: []),
+                .start(name: "a", attributes: [], namespaces: []),
+                .text("1"),
+                .end(name: "a"),
+                .start(name: "b", attributes: [], namespaces: []),
+                .text("2"),
+            ]
+        )
+        #expect(outcome.failure?.reason == .mismatchedTags(open: "b", close: "a"))
+        #expect(outcome.failure?.position.location.description == "1:16")
+        #expect(outcome.failure?.opening?.location.description == "1:12")
+    }
+
+    @Test
+    func `gives what precedes a bad byte before the fault`() {
+        let bytes = Self.bytes("<r><a/>x") + [Byte(bitPattern: 0xFF)]
+        let outcome = Self.read(bytes, size: 2)
+        #expect(outcome.events.count == 3)
+        #expect(outcome.failure?.reason == .invalidBytes(.utf8))
+    }
+
+    @Test
+    func `waits for more bytes and keeps a fault`() throws {
+        var reader = W3C.XML.Reader()
+        reader.append(Self.bytes("<r><a"))
+        #expect(try reader.next() == .start(name: "r", attributes: [], namespaces: []))
+        #expect(try reader.next() == nil)
+        reader.append(Self.bytes("/></x>"))
+        #expect(try reader.next() == .start(name: "a", attributes: [], namespaces: []))
+        #expect(reader.position.location.description == "1:4")
+        #expect(try reader.next() == .end(name: "a"))
+        #expect(throws: W3C.XML.Parse.Error.self) { try reader.next() }
+        #expect(throws: W3C.XML.Parse.Error.self) { try reader.next() }
+    }
+
+    @Test
+    func `reads a long document with little kept`() throws {
+        var reader = W3C.XML.Reader()
+        reader.append(Self.bytes("<r>"))
+        var count = 0
+        for _ in 0..<10_000 {
+            reader.append(Self.bytes("<a b=\"c\">text</a>\r\n"))
+            while try reader.next() != nil {
+                count += 1
+            }
+            #expect(reader.source.text.count < 20_000)
+        }
+        reader.append(Self.bytes("</r>"))
+        reader.finish()
+        while try reader.next() != nil {
+            count += 1
+        }
+        #expect(count == 40_002)
+        #expect(reader.position.location.description == "10001:1")
+    }
+
+    @Test
+    func `stops at the depth and expansion limits`() {
+        var reader = W3C.XML.Reader(depth: 2)
+        reader.append(Self.bytes("<a><b><c/></b></a>"))
+        reader.finish()
+        #expect(throws: W3C.XML.Parse.Error.self) {
+            while try reader.next() != nil {}
+        }
+        var limits = W3C.XML.Entity.Limits()
+        limits.expandedBytes = 8
+        var bounded = W3C.XML.Reader(limits: limits)
+        bounded.append(Self.bytes("<!DOCTYPE r [<!ENTITY a \"12345\">]><r><s>&a;</s><s>&a;</s></r>"))
+        bounded.finish()
+        #expect(throws: W3C.XML.Parse.Error.self) {
+            while try bounded.next() != nil {}
+        }
+    }
+}
+
+extension `W3C.XML.Reader Tests` {
+
+    struct Occurrence {
+        let event: W3C.XML.Event
+        let position: Lexer.Position
+    }
+
+    static func bytes(_ text: String) -> [Byte] {
+        text.utf8.map { Byte(bitPattern: $0) }
+    }
+
+    static func sizes(_ count: Int) -> [Int] {
+        Swift::Array(1...Swift::max(Swift::min(count, 12), 1)) + [Swift::max(count, 1)]
+    }
+
+    static func read(_ bytes: [Byte], size: Int) -> (events: [Occurrence], failure: W3C.XML.Parse.Error?) {
+        var reader = W3C.XML.Reader()
+        var events: [Occurrence] = []
+        var start = 0
+        do throws(W3C.XML.Parse.Error) {
+            while true {
+                while let event = try reader.next() {
+                    events.append(Occurrence(event: event, position: reader.position))
+                }
+                guard start < bytes.count else { break }
+                reader.append(bytes[start..<Swift::min(start + size, bytes.count)])
+                start += size
+            }
+            reader.finish()
+            while let event = try reader.next() {
+                events.append(Occurrence(event: event, position: reader.position))
+            }
+        } catch {
+            return (events, error)
+        }
+        return (events, nil)
+    }
+
+    static func events(_ document: W3C.XML.Document) -> [W3C.XML.Event] {
+        var events: [W3C.XML.Event] = []
+        if let declaration = document.declaration {
+            events.append(.declaration(declaration))
+        }
+        var prologue = document.prologue.map(event)
+        if let doctype = document.doctype {
+            prologue.insert(.doctype(doctype), at: 0)
+        }
+        events += prologue
+        append(document.root, to: &events)
+        events += document.epilogue.map(event)
+        return events
+    }
+
+    static func event(_ content: W3C.XML.Content) -> W3C.XML.Event {
+        switch content {
+        case .element(let element):
+            .start(name: element.name, attributes: element.attributes, namespaces: element.namespaces)
+
+        case .text(let text): .text(text)
+
+        case .cdata(let text): .cdata(text)
+
+        case .comment(let text): .comment(text)
+
+        case .instruction(let instruction): .instruction(instruction)
+        }
+    }
+
+    static func append(_ element: W3C.XML.Element, to events: inout [W3C.XML.Event]) {
+        events.append(event(.element(element)))
+        for content in element.content {
+            if case .element(let child) = content {
+                append(child, to: &events)
+            } else {
+                events.append(event(content))
+            }
+        }
+        events.append(.end(name: element.name))
+    }
+}
