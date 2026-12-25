@@ -37,6 +37,7 @@ let package = Package(
             branch: "main",
             traits: ["Parser"]
         ),
+        .package(url: "https://github.com/rule-codes/product", branch: "main", traits: ["Macro"]),
     ],
     targets: [
         .target(
@@ -53,6 +54,7 @@ let package = Package(
                 .product(name: "ASCII", package: "ascii"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Cursor", package: "cursor"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .testTarget(

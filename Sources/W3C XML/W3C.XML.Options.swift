@@ -1,36 +1,22 @@
+internal import Product_Macro
 public import W3C
 
 extension W3C.XML {
 
+    @Memberwise
     public struct Options: Sendable {
 
-        public var prettyPrint: Bool
+        public var prettyPrint: Bool = false
 
-        public var indent: String
+        public var indent: String = "  "
 
-        public var includeDeclaration: Bool
+        public var includeDeclaration: Bool = true
 
-        public var escapeApostrophe: Bool
+        public var escapeApostrophe: Bool = false
 
-        public var escapeQuotesInText: Bool
+        public var escapeQuotesInText: Bool = false
 
-        public var emptyElementForm: EmptyElementForm
-
-        public init(
-            prettyPrint: Bool = false,
-            indent: String = "  ",
-            includeDeclaration: Bool = true,
-            escapeApostrophe: Bool = false,
-            escapeQuotesInText: Bool = false,
-            emptyElementForm: EmptyElementForm = .selfClosing
-        ) {
-            self.prettyPrint = prettyPrint
-            self.indent = indent
-            self.includeDeclaration = includeDeclaration
-            self.escapeApostrophe = escapeApostrophe
-            self.escapeQuotesInText = escapeQuotesInText
-            self.emptyElementForm = emptyElementForm
-        }
+        public var emptyElementForm: EmptyElementForm = .selfClosing
     }
 }
 
