@@ -22,7 +22,12 @@ extension W3C.XML.Parse {
 
 extension W3C.XML.Parse.Error: CustomStringConvertible {
     public var description: String {
-        guard let opening else { return "\(reason) at \(position)" }
-        return "\(reason) at \(position), opened at \(opening)"
+        var text = position.description
+        text.insert(contentsOf: " at ", at: text.startIndex)
+        text.insert(contentsOf: reason.description, at: text.startIndex)
+        guard let opening else { return text }
+        text += ", opened at "
+        text += opening.description
+        return text
     }
 }

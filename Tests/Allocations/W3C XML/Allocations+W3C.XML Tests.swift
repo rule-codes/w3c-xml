@@ -20,6 +20,17 @@
             }
         }
 
+        @Test
+        func `W3C.XML.Encode into a buffer by hand`() {
+            let encode = W3C.XML.Document(root: W3C.XML.Element(name: "a")).encode
+            // CEILING: the bytes are appended to the caller's buffer, which takes storage to hold them.
+            Self.record("W3C.XML.Encode.callAsFunction(into:options:)", expected: 1) {
+                var buffer: [UInt8] = []
+                encode.callAsFunction(into: &buffer)
+                Benchmark.consume(buffer)
+            }
+        }
+
         static let input = ArraySlice(document.utf8.map(Byte.init(bitPattern:)))
 
         @Test

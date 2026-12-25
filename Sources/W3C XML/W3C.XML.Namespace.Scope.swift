@@ -8,7 +8,7 @@ extension W3C.XML.Namespace {
 
         public init(_ namespaces: [W3C.XML.Namespace] = []) {
             bindings = [:]
-            for namespace in [.xml] + namespaces { bindings[namespace.prefix] = namespace.uri }
+            bind(namespaces)
         }
     }
 }
@@ -17,32 +17,44 @@ extension W3C.XML.Namespace.Scope {
 
     public func entering(_ element: W3C.XML.Element) -> Self {
         var inner = self
-        for namespace in element.namespaces { inner.bindings[namespace.prefix] = namespace.uri }
+        inner.bind(element.namespaces)
         return inner
     }
 
-    public func namespace(prefix: String?) -> IETF.RFC.`3987`.IRI.Reference? { bindings[prefix] }
+    public func namespace(prefix: String?) -> IETF.RFC.`3987`.IRI.Reference? {
+        prefix == W3C.XML.Namespace.xml.prefix ? W3C.XML.Namespace.xml.uri : bindings[prefix]
+    }
+
+    private mutating func bind(_ namespaces: [W3C.XML.Namespace]) {
+        for namespace in namespaces where namespace.prefix != W3C.XML.Namespace.xml.prefix {
+            bindings[namespace.prefix] = namespace.uri
+        }
+    }
 }
 
 extension W3C.XML.Element {
 
     public func detached(from scope: W3C.XML.Namespace.Scope) -> Self {
-        var prefixes: [String?] = []
-        collect(&prefixes, bound: [])
         var element = self
-        for prefix in prefixes where prefix != "xml" {
-            guard let uri = scope.namespace(prefix: prefix) else { continue }
-            element.namespaces.append(W3C.XML.Namespace(prefix: prefix, uri: uri))
-        }
+        collect(into: &element.namespaces, from: scope, bound: [])
         return element
     }
 
-    private func collect(_ prefixes: inout [String?], bound: Set<String?>) {
+    private func collect(
+        into declarations: inout [W3C.XML.Namespace],
+        from scope: W3C.XML.Namespace.Scope,
+        bound: Set<String?>
+    ) {
         let bound = bound.union(namespaces.map(\.prefix))
-        for prefix in [name.prefix] + attributes.lazy.map(\.name.prefix).filter({ $0 != nil })
-        where !bound.contains(prefix) && !prefixes.contains(prefix) {
-            prefixes.append(prefix)
+        func declare(_ prefix: String?) {
+            guard prefix != W3C.XML.Namespace.xml.prefix, !bound.contains(prefix),
+                !declarations.contains(where: { $0.prefix == prefix }),
+                let uri = scope.namespace(prefix: prefix)
+            else { return }
+            declarations.append(W3C.XML.Namespace(prefix: prefix, uri: uri))
         }
-        for child in children { child.collect(&prefixes, bound: bound) }
+        declare(name.prefix)
+        for attribute in attributes where attribute.name.prefix != nil { declare(attribute.name.prefix) }
+        for case .element(let child) in content { child.collect(into: &declarations, from: scope, bound: bound) }
     }
 }

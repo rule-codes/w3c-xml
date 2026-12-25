@@ -27,6 +27,9 @@ extension W3C.XML.Document {
     }
 }
 
+extension W3C.XML.Document.Parser: Swift.Equatable {}
+extension W3C.XML.Document.Parser: Swift.Hashable {}
+
 extension W3C.XML.Document.Parser: Parsing {
 
     public typealias Input = W3C.XML.Parse.ByteInput
