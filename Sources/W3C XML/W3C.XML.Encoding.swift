@@ -59,6 +59,10 @@ extension W3C.XML.Encoding {
         found: Self,
         isMarked: Bool
     ) throws(W3C.XML.Parse.Error.Reason) {
+        if found == .utf8, !Self.namesEncoding(text) {
+            self = found
+            return
+        }
         var opening = found.opening(of: text)
         var name: String?
         if W3C.XML.Declaration.opens(opening) {
@@ -106,6 +110,17 @@ extension W3C.XML.Encoding {
             throw .encodingMismatch(stated: name, found: found)
         }
         self = stated
+    }
+
+    private static func namesEncoding(_ text: W3C.XML.Parse.ByteInput) -> Bool {
+        var window: UInt64 = 0
+        for byte in text {
+            let value = byte.bitPattern
+            if value == 0x3E { return false }
+            window = window << 8 | UInt64(value)
+            if window == 0x656E_636F_6469_6E67 { return true }
+        }
+        return false
     }
 
     private func opening(of text: W3C.XML.Parse.ByteInput) -> W3C.XML.Parse.ByteInput {
