@@ -67,6 +67,6 @@ extension W3C.XML.Parse.StartTagOutput {
         if name.prefix == "xmlns" {
             return namespaces.contains { $0.prefix == name.local }
         }
-        return seen?.contains(qualified) ?? attributes.contains { $0.name.qualified == qualified }
+        return seen?.contains(qualified) ?? attributes.contains { $0.name == name }
     }
 }

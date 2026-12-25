@@ -21,40 +21,40 @@ extension W3C.XML.Parse.Name {
 
     @inlinable
     public func parse(_ input: inout Input) throws(Failure) -> Output {
-        var qualified = ""
         let start = input.checkpoint
 
         guard let first = input.xmlPeek() else {
             throw .unexpectedEndOfInput(expected: "name")
         }
 
+        var length: Int
         if W3C.XML.isASCIINameStartChar(first) {
-            qualified.unicodeScalars.append(Unicode.Scalar(try input.xmlTake(expected: "character").bitPattern))
+            _ = input.next()
+            length = 1
         } else {
-
             let scalar = try consumeUTF8Scalar(&input)
             guard W3C.XML.isNameStartChar(scalar) else {
                 input.seek(to: start)
                 throw .invalidName
             }
-            qualified.unicodeScalars.append(scalar)
+            length = UTF8.width(scalar)
         }
 
         while let byte = input.xmlPeek() {
             if W3C.XML.isASCIINameChar(byte) {
-                qualified.unicodeScalars.append(Unicode.Scalar(try input.xmlTake(expected: "character").bitPattern))
+                _ = input.next()
+                length += 1
             } else if byte.bitPattern >= 0x80 {
-
-                let savedInput = input.checkpoint
+                let saved = input.checkpoint
                 do throws(Failure) {
                     let scalar = try consumeUTF8Scalar(&input)
                     guard W3C.XML.isNameChar(scalar) else {
-                        input.seek(to: savedInput)
+                        input.seek(to: saved)
                         break
                     }
-                    qualified.unicodeScalars.append(scalar)
+                    length += UTF8.width(scalar)
                 } catch {
-                    input.seek(to: savedInput)
+                    input.seek(to: saved)
                     break
                 }
             } else {
@@ -62,8 +62,12 @@ extension W3C.XML.Parse.Name {
             }
         }
 
-        guard !qualified.isEmpty else {
-            throw .invalidName
+        input.seek(to: start)
+        let qualified = String(unsafeUninitializedCapacity: length) { buffer in
+            for index in 0..<length {
+                unsafe buffer.initializeElement(at: index, to: input.next()?.bitPattern ?? 0)
+            }
+            return length
         }
 
         return W3C.XML.Name(qualified)

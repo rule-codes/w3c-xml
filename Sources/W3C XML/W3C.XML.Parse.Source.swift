@@ -1,4 +1,5 @@
 import Byte
+import Cursor
 import Lexer
 import Ordinal
 import Text
@@ -51,11 +52,40 @@ extension W3C.XML.Parse.Source {
 
     private func position(of index: Int) -> Lexer.Position {
         let read = written(index) - text.startIndex
-        let offset = encoding?.text(of: input, upTo: read).offset ?? 0
+        let offset = offset(upTo: read)
         return Lexer.Position(
             offset: Text.Position(_unchecked: Ordinal(UInt(offset))),
             location: Text.Location(of: Text.Position(_unchecked: Ordinal(UInt(read))), scanning: text)
         )
+    }
+
+    private func offset(upTo read: Int) -> Int {
+        switch encoding {
+        case nil: return 0
+
+        case .utf16be, .utf16le: return encoding?.text(of: input, upTo: read).offset ?? 0
+
+        case .utf8, .ascii, .iso8859_1:
+            var source = input
+            if encoding == .utf8 {
+                _ = source.xmlSkipByteOrderMark()
+            }
+            var offset = source.startIndex - input.startIndex
+            var produced = 0
+            var followsReturn = false
+            for byte in source {
+                let value = byte.bitPattern
+                if followsReturn, value == 0x0A {
+                    followsReturn = false
+                } else {
+                    guard produced < read else { break }
+                    produced += encoding == .iso8859_1 && value >= 0x80 ? 2 : 1
+                    followsReturn = value == 0x0D
+                }
+                offset += 1
+            }
+            return offset
+        }
     }
 
     private func written(_ index: Int) -> Int {

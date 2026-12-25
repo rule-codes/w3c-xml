@@ -7,17 +7,13 @@ extension W3C {
 
 extension W3C.XML {
 
-    @usableFromInline
-    static let whitespace: Set<Byte> = [
-        ASCII.Code.sp.byte,
-        ASCII.Code.htab.byte,
-        ASCII.Code.cr.byte,
-        ASCII.Code.lf.byte,
-    ]
-
     @inlinable
     public static func isWhitespace(_ byte: Byte) -> Bool {
-        whitespace.contains(byte)
+        switch byte.bitPattern {
+        case 0x20, 0x09, 0x0D, 0x0A: true
+
+        default: false
+        }
     }
 }
 

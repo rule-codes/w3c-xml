@@ -96,9 +96,10 @@ extension W3C.XML.Parse.XMLDeclaration {
         }
         _ = input.next()
 
-        var bytes: [Byte] = []
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(16)
         while let byte = input.xmlPeek(), byte != quote {
-            bytes.append(try input.xmlTake(expected: "character"))
+            bytes.append(try input.xmlTake(expected: "character").bitPattern)
         }
 
         guard input.xmlPeek() == quote else {
@@ -124,7 +125,7 @@ extension W3C.XML.Parse.XMLDeclaration {
 
     @inlinable
     package func isEncodingName(_ name: String) -> Bool {
-        let letters = name.utf8.map { Byte(bitPattern: $0) }
+        let letters = name.utf8.lazy.map { Byte(bitPattern: $0) }
         guard let first = letters.first, first != ASCII.Code.colon.byte, first != ASCII.Code.underline.byte else {
             return false
         }
@@ -134,11 +135,11 @@ extension W3C.XML.Parse.XMLDeclaration {
 
     @inlinable
     package func matchLiteral(_ input: inout Input, _ string: StaticString) -> Bool {
-        let bytes = string.withUTF8Buffer { unsafe Swift::Array($0) }
+        precondition(string.hasPointerRepresentation)
 
         let saved = input.checkpoint
-        for expected in bytes {
-            guard let actual = input.xmlPeek(), actual.underlying == expected else {
+        for offset in 0..<string.utf8CodeUnitCount {
+            guard let actual = input.xmlPeek(), unsafe actual.underlying == string.utf8Start[offset] else {
                 input.seek(to: saved)
                 return false
             }

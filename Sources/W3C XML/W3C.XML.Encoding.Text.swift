@@ -62,13 +62,20 @@ extension W3C.XML.Encoding.Text {
         return true
     }
 
-    mutating func append(utf8 source: W3C.XML.Parse.ByteInput) {
+    @discardableResult
+    mutating func append(utf8 source: W3C.XML.Parse.ByteInput) -> Bool {
         let room = end - output.count
         var written = 0
         var index = source.startIndex
         var run = index
         while index < source.endIndex {
             let lead = source[index].bitPattern
+            if lead &- 0x20 < 0x60, written < room {
+                followsReturn = false
+                written += 1
+                index += 1
+                continue
+            }
             var width = 1
             if lead >= 0x80 {
                 guard let length = Self.width(of: source[index...]) else {
@@ -98,6 +105,7 @@ extension W3C.XML.Encoding.Text {
         }
         output.append(contentsOf: source[run..<index])
         offset += index - source.startIndex
+        return index == source.endIndex
     }
 
     private static func width(of bytes: W3C.XML.Parse.ByteInput) -> Int? {
@@ -166,15 +174,17 @@ extension W3C.XML.Encoding {
         guard plain.count < end, start < source.endIndex else { return text }
 
         text.reserve(source.count)
-        let rest = source[start...].lazy.map { $0.bitPattern }
         switch self {
-        case .iso8859_1:
-            for value in rest {
-                guard text.append(Unicode.Scalar(value), width: 1) else { break }
+        case .iso8859_1, .ascii:
+            let high = source[start...].firstIndex { $0.bitPattern >= 0x80 } ?? source.endIndex
+            guard text.append(utf8: source[start..<high]), high < source.endIndex else { break }
+            guard self == .iso8859_1 else {
+                text.reason = .invalidBytes(self)
+                break
             }
-
-        case .ascii:
-            decode(rest, as: Unicode.ASCII.self, into: &text)
+            for byte in source[high...] {
+                guard text.append(Unicode.Scalar(byte.bitPattern), width: 1) else { break }
+            }
 
         case .utf8, .utf16be, .utf16le:
             text.append(utf8: source[start...])

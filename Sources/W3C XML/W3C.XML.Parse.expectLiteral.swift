@@ -10,15 +10,14 @@ extension W3C.XML.Parse {
         _ string: StaticString
     ) throws(W3C.XML.Parse.Error.Reason)
     where Input.Element == Byte, Input.Failure == Never {
-        let bytes = string.withUTF8Buffer { unsafe Swift::Array($0) }
-        let expectedString = String(decoding: bytes, as: UTF8.self)
+        precondition(string.hasPointerRepresentation)
 
-        for expected in bytes {
+        for offset in 0..<string.utf8CodeUnitCount {
             guard let actual = input.xmlPeek() else {
-                throw .unexpectedEndOfInput(expected: expectedString)
+                throw .unexpectedEndOfInput(expected: "\(string)")
             }
-            guard actual.underlying == expected else {
-                throw .expected(expectedString)
+            guard unsafe actual.underlying == string.utf8Start[offset] else {
+                throw .expected("\(string)")
             }
             _ = input.next()
         }
