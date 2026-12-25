@@ -42,6 +42,21 @@
         }
 
         @Test
+        func `W3C.XML.Reader by hand`() {
+            // CEILING: the reader keeps the bytes of the token it reads, the open names and each event's strings.
+            Self.record("W3C.XML.Reader.next()", expected: 8) {
+                var reader = W3C.XML.Reader()
+                reader.append(Self.input)
+                reader.finish()
+                do {
+                    while let event = try reader.next() {
+                        Benchmark.consume(event)
+                    }
+                } catch {}
+            }
+        }
+
+        @Test
         func `W3C.XML.fragment by hand`() {
             Self.record("W3C.XML.fragment(_:depth:)", expected: 5) {
                 do { Benchmark.consume(try W3C.XML.fragment(Self.document)) } catch {}
