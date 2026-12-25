@@ -23,6 +23,13 @@ struct `W3C.XML.Element Tests` {
     }
 
     @Test
+    func `an attribute is found by its local name whatever its prefix`() throws {
+        let element = try W3C.XML.fragment("<a xmlns:r=\"urn:r\" r:id=\"rId1\"/>")
+        #expect(element.attribute(local: "id") == "rId1")
+        #expect(element.attribute("id") == nil)
+    }
+
+    @Test
     func `only text content has text`() {
         #expect(W3C.XML.Content.text("t").text == "t")
         #expect(W3C.XML.Content.cdata("t").text == nil)

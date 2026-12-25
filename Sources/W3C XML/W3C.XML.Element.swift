@@ -69,6 +69,11 @@ extension W3C.XML.Element {
         attributes.first { $0.name.qualified == name }?.value
     }
 
+    @inlinable
+    public func attribute(local: String) -> String? {
+        attributes.first { $0.name.local == local }?.value
+    }
+
 }
 
 extension W3C.XML.Element {
