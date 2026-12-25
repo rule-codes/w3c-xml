@@ -12,6 +12,8 @@ extension W3C.XML.Entity {
         var attributes: [String: W3C.XML.Attribute.Declarations] = [:]
 
         var expandedBytes = 0
+
+        var isProcessing = true
     }
 }
 
@@ -30,24 +32,24 @@ extension W3C.XML.Entity.Declarations {
             if Self.isSpace(byte) {
                 index += 1
             } else if Self.starts(bytes, at: index, with: "<!--") {
-                index = try Self.end(of: "-->", in: bytes, from: index + 4)
+                index = try Self.comment(bytes, from: index)
             } else if Self.starts(bytes, at: index, with: "<?") {
-                index = try Self.end(of: "?>", in: bytes, from: index + 2)
+                index = try Self.instruction(bytes, from: index)
             } else if byte == UInt8(ascii: "%") {
                 let (_, end) = try Self.name(bytes, from: index + 1)
                 guard end < bytes.endIndex, bytes[end] == UInt8(ascii: ";") else {
                     throw W3C.XML.Parse.Fault(reason: .expected(";"), offset: end)
                 }
-                guard isStandalone else { return }
+                if !isStandalone { isProcessing = false }
                 index = end + 1
             } else if Self.starts(bytes, at: index, with: "<!ENTITY") {
                 index = try declareEntity(bytes, from: index + 8)
             } else if Self.starts(bytes, at: index, with: "<!ATTLIST") {
                 index = try declareAttributes(bytes, from: index + 9, limits: limits, depth: depth)
-            } else if Self.starts(bytes, at: index, with: "<!ELEMENT")
-                || Self.starts(bytes, at: index, with: "<!NOTATION")
-            {
-                index = try Self.skipDeclaration(bytes, from: index + 2)
+            } else if Self.starts(bytes, at: index, with: "<!ELEMENT") {
+                index = try Self.elementDeclaration(bytes, from: index + 9)
+            } else if Self.starts(bytes, at: index, with: "<!NOTATION") {
+                index = try Self.notationDeclaration(bytes, from: index + 10)
             } else {
                 throw W3C.XML.Parse.Fault(reason: .expected("markup declaration in the internal subset"), offset: index)
             }
@@ -73,17 +75,12 @@ extension W3C.XML.Entity.Declarations {
         if index < bytes.endIndex, bytes[index] == UInt8(ascii: "\"") || bytes[index] == UInt8(ascii: "'") {
             let (literal, afterLiteral) = try Self.literal(bytes, from: index)
             index = afterLiteral
+            let text = try Self.replacementText(literal)
             if !isParameter {
-                replacement = try Self.replacementText(literal)
+                replacement = text
             }
-        } else if Self.starts(bytes, at: index, with: "SYSTEM") {
-            index = try Self.requiredSpace(bytes, from: index + 6)
-            index = try Self.literal(bytes, from: index).end
-        } else if Self.starts(bytes, at: index, with: "PUBLIC") {
-            index = try Self.requiredSpace(bytes, from: index + 6)
-            index = try Self.literal(bytes, from: index).end
-            index = try Self.requiredSpace(bytes, from: index)
-            index = try Self.literal(bytes, from: index).end
+        } else if let end = try Self.externalID(bytes, from: index) {
+            index = end
         } else {
             throw W3C.XML.Parse.Fault(reason: .expected("entity value or external ID"), offset: index)
         }
@@ -102,7 +99,7 @@ extension W3C.XML.Entity.Declarations {
         }
 
         let isDeclared = replacements[name] != nil || external.contains(name)
-        if !isParameter, !isDeclared, W3C.XML.Entity.predefined(name) == nil {
+        if isProcessing, !isParameter, !isDeclared, W3C.XML.Entity.predefined(name) == nil {
             if let replacement {
                 replacements[name] = replacement
             } else {
@@ -111,6 +108,28 @@ extension W3C.XML.Entity.Declarations {
         }
 
         return index + 1
+    }
+
+    static func reference(
+        _ literal: ArraySlice<UInt8>,
+        from start: Int
+    ) throws(W3C.XML.Parse.Fault) -> (scalar: Unicode.Scalar?, end: Int) {
+        guard let semicolon = literal[start...].firstIndex(of: UInt8(ascii: ";")) else {
+            throw W3C.XML.Parse.Fault(reason: .expected(";"), offset: start)
+        }
+        let body = literal[(start + 1)..<semicolon]
+        if body.first == UInt8(ascii: "#") {
+            let reference = String(decoding: body.dropFirst(), as: UTF8.self)
+            guard let scalar = W3C.XML.Entity.numeric(reference) else {
+                throw W3C.XML.Parse.Fault(reason: .invalidCharacterReference("&#\(reference);"), offset: start)
+            }
+            return (scalar, semicolon + 1)
+        }
+        let end = try name(body, from: body.startIndex).end
+        guard end == body.endIndex else {
+            throw W3C.XML.Parse.Fault(reason: .invalidName, offset: end)
+        }
+        return (nil, semicolon + 1)
     }
 
     static func replacementText(_ literal: ArraySlice<UInt8>) throws(W3C.XML.Parse.Fault) -> [UInt8] {
@@ -127,24 +146,13 @@ extension W3C.XML.Entity.Declarations {
                 index += 1
                 continue
             }
-            guard let semicolon = literal[index...].firstIndex(of: UInt8(ascii: ";")) else {
-                throw W3C.XML.Parse.Fault(reason: .expected(";"), offset: index)
-            }
-            let body = literal[(index + 1)..<semicolon]
-            if body.first == UInt8(ascii: "#") {
-                let reference = String(decoding: body.dropFirst(), as: UTF8.self)
-                guard let scalar = W3C.XML.Entity.numeric(reference) else {
-                    throw W3C.XML.Parse.Fault(reason: .invalidCharacterReference("&#\(reference);"), offset: index)
-                }
+            let (scalar, end) = try reference(literal, from: index)
+            if let scalar {
                 result.append(contentsOf: String(scalar).utf8)
             } else {
-                let end = try name(body, from: body.startIndex).end
-                guard end == body.endIndex else {
-                    throw W3C.XML.Parse.Fault(reason: .invalidName, offset: end)
-                }
-                result.append(contentsOf: literal[index...semicolon])
+                result.append(contentsOf: literal[index..<end])
             }
-            index = semicolon + 1
+            index = end
         }
 
         return result
@@ -226,22 +234,6 @@ extension W3C.XML.Entity.Declarations {
             throw W3C.XML.Parse.Fault(reason: .unexpectedEndOfInput(expected: String(UnicodeScalar(quote))), offset: bytes.endIndex)
         }
         return (bytes[(start + 1)..<close], close + 1)
-    }
-
-    static func skipDeclaration(_ bytes: ArraySlice<UInt8>, from start: Int) throws(W3C.XML.Parse.Fault) -> Int {
-        var index = start
-        while index < bytes.endIndex {
-            let byte = bytes[index]
-            if byte == UInt8(ascii: ">") {
-                return index + 1
-            }
-            if byte == UInt8(ascii: "\"") || byte == UInt8(ascii: "'") {
-                index = try literal(bytes, from: index).end
-            } else {
-                index += 1
-            }
-        }
-        throw W3C.XML.Parse.Fault(reason: .unexpectedEndOfInput(expected: ">"), offset: bytes.endIndex)
     }
 }
 

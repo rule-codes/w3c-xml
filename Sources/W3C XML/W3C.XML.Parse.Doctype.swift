@@ -40,7 +40,27 @@ extension W3C.XML.Parse.Doctype {
     @inlinable
     public func parse(_ input: inout Input) throws(Failure) -> Output {
         var subset: (start: Input.Checkpoint, end: Input.Checkpoint)?
-        return try parse(&input, subset: &subset)
+        let doctype = try parse(&input, subset: &subset)
+        if let internalSubset = doctype.internalSubset {
+            try check(internalSubset: internalSubset)
+        }
+        return doctype
+    }
+
+    @usableFromInline
+    func check(internalSubset: String) throws(Failure) {
+        var declarations = W3C.XML.Entity.Declarations()
+        declarations.isProcessing = false
+        do throws(W3C.XML.Parse.Fault) {
+            try declarations.read(
+                ArraySlice(internalSubset.utf8),
+                isStandalone: false,
+                limits: W3C.XML.Entity.Limits(),
+                depth: 0
+            )
+        } catch {
+            throw error.reason
+        }
     }
 
     @inlinable

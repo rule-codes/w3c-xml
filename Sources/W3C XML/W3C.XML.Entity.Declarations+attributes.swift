@@ -39,11 +39,17 @@ extension W3C.XML.Entity.Declarations {
                     index = try Self.requiredSpace(bytes, from: index + 6)
                 }
                 let (literal, afterLiteral) = try Self.literal(bytes, from: index)
-                value = try attributeValue(literal, limits: limits, depth: depth)
+                if isProcessing {
+                    value = try attributeValue(literal, limits: limits, depth: depth)
+                } else {
+                    try Self.checkAttributeValue(literal)
+                }
                 index = afterLiteral
             }
-            attributes[element, default: W3C.XML.Attribute.Declarations()]
-                .declare(name, isTokenized: isTokenized, default: value)
+            if isProcessing {
+                attributes[element, default: W3C.XML.Attribute.Declarations()]
+                    .declare(name, isTokenized: isTokenized, default: value)
+            }
         }
     }
 
@@ -63,6 +69,16 @@ extension W3C.XML.Entity.Declarations {
             return try W3C.XML.Parse.Attribute<ArraySlice<Byte>>().parseAttValue(&input)
         } catch {
             throw W3C.XML.Parse.Fault(reason: error, offset: literal.startIndex)
+        }
+    }
+
+    private static func checkAttributeValue(_ literal: ArraySlice<UInt8>) throws(W3C.XML.Parse.Fault) {
+        if let index = literal.firstIndex(of: UInt8(ascii: "<")) {
+            throw W3C.XML.Parse.Fault(reason: .expected("no < in an attribute value"), offset: index)
+        }
+        var index = literal.startIndex
+        while let ampersand = literal[index...].firstIndex(of: UInt8(ascii: "&")) {
+            index = try reference(literal, from: ampersand).end
         }
     }
 
