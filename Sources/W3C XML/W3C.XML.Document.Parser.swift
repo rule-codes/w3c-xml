@@ -30,6 +30,19 @@ extension W3C.XML.Document {
 extension W3C.XML.Document.Parser: Swift.Equatable {}
 extension W3C.XML.Document.Parser: Swift.Hashable {}
 
+extension W3C.XML.Document.Parser {
+
+    public func document<Bytes>(of bytes: Bytes) -> W3C.XML.Document?
+    where Bytes: Swift::Collection<UInt8>, Bytes: Sendable {
+        var source = W3C.XML.Parse.Source(ArraySlice([Byte](bitPatterns: bytes)))
+        do throws(W3C.XML.Parse.Fault) {
+            return try document(&source)
+        } catch {
+            return nil
+        }
+    }
+}
+
 extension W3C.XML.Document.Parser: Parsing {
 
     public typealias Input = W3C.XML.Parse.ByteInput

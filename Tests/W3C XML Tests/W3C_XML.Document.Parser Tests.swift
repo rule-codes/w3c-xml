@@ -54,6 +54,21 @@ extension `W3C.XML.Document.Parser Tests` {
     }
 
     @Suite
+    struct `Without a position` {
+        @Test
+        func `the document is the one the throwing parse gives`() throws {
+            let bytes = Array("<?xml version=\"1.0\"?><a b=\"c\">text</a>".utf8)
+            #expect(W3C.XML.Document.Parser().document(of: bytes) == (try W3C.XML.Document(bytes)))
+        }
+
+        @Test
+        func `bytes that hold no document give nil`() {
+            #expect(W3C.XML.Document.Parser().document(of: Array("<a/><b/>".utf8)) == nil)
+            #expect(W3C.XML.Document.Parser(depth: 1).document(of: Array("<a><b/></a>".utf8)) == nil)
+        }
+    }
+
+    @Suite
     struct `Input` {
         @Test
         func `a parsed document takes the whole input`() throws {

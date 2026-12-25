@@ -96,18 +96,27 @@ extension W3C.XML.Parse.XMLDeclaration {
         }
         _ = input.next()
 
-        var bytes: [UInt8] = []
-        bytes.reserveCapacity(16)
+        let start = input.checkpoint
+        var count = 0
         while let byte = input.xmlPeek(), byte != quote {
-            bytes.append(try input.xmlTake(expected: "character").bitPattern)
+            _ = input.next()
+            count += 1
         }
 
         guard input.xmlPeek() == quote else {
             throw .unexpectedEndOfInput(expected: String(UnicodeScalar(quote.bitPattern)))
         }
+        input.seek(to: start)
+
+        let value = String(unsafeUninitializedCapacity: count) { buffer in
+            for index in 0..<count {
+                unsafe buffer[index] = input.next().map { $0.bitPattern } ?? 0
+            }
+            return count
+        }
         _ = input.next()
 
-        return String(decoding: bytes, as: UTF8.self)
+        return value
     }
 
     @inlinable
