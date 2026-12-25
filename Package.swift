@@ -52,6 +52,7 @@ let package = Package(
                 .product(name: "Text", package: "text"),
                 .product(name: "Binary", package: "binary"),
                 .product(name: "ASCII", package: "ascii"),
+                .product(name: "ASCII Grammar", package: "ascii"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Cursor", package: "cursor"),
                 .product(name: "Product Macro", package: "product"),
