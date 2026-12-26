@@ -7,8 +7,12 @@ extension W3C.XML.Parse {
     public struct ProcessingInstruction<Input: Cursor.`Protocol`>: Parser::Parsing, Sendable
     where Input: Sendable, Input.Element == Byte, Input.Failure == Never {
 
+        public let namespaces: W3C.XML.Namespace.Processing
+
         @inlinable
-        public init() {}
+        public init(namespaces: W3C.XML.Namespace.Processing = .checked) {
+            self.namespaces = namespaces
+        }
     }
 }
 
@@ -28,6 +32,11 @@ extension W3C.XML.Parse.ProcessingInstruction {
         if target.qualified.lowercased() == "xml" {
             input.seek(to: start)
             throw .expected("processing instruction target (not 'xml')")
+        }
+
+        if namespaces == .checked, target.prefix != nil {
+            input.seek(to: start)
+            throw .namespaceConstraint(.noColon, name: target.qualified)
         }
 
         var data: String? = nil

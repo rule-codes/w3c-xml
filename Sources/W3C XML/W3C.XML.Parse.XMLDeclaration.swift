@@ -38,12 +38,14 @@ extension W3C.XML.Parse.XMLDeclaration {
         let versionString = try parseQuotedValue(&input)
         let version: W3C.XML.Declaration.Version
         switch versionString {
-        case "1.0": version = .v1_0
         case "1.1": version = .v1_1
 
         default:
-            input.seek(to: versionStart)
-            throw .expected("valid XML version (1.0 or 1.1)")
+            guard isVersionNumber(versionString) else {
+                input.seek(to: versionStart)
+                throw .expected("XML version number (1. and digits)")
+            }
+            version = .v1_0
         }
 
         var encoding: String? = nil
@@ -85,6 +87,13 @@ extension W3C.XML.Parse.XMLDeclaration {
             encoding: encoding,
             standalone: standalone
         )
+    }
+
+    @inlinable
+    package func isVersionNumber(_ number: String) -> Bool {
+        let digits = number.utf8.dropFirst(2)
+        return number.utf8.starts(with: "1.".utf8) && !digits.isEmpty
+            && digits.allSatisfy { UInt8(ascii: "0")...UInt8(ascii: "9") ~= $0 }
     }
 
     @inlinable

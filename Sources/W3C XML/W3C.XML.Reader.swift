@@ -26,6 +26,10 @@ extension W3C.XML {
 
         var declarations = W3C.XML.Entity.Declarations()
 
+        let namespaces: W3C.XML.Namespace.Processing
+
+        var bindings = W3C.XML.Namespace.Bindings()
+
         var expansion: W3C.XML.Entity.Expansion?
 
         var defaultedBytes = 0
@@ -39,10 +43,13 @@ extension W3C.XML {
         public init(
             depth: Cardinal = 10000,
             limits: W3C.XML.Entity.Limits = W3C.XML.Entity.Limits(),
-            encoding: W3C.XML.Encoding? = nil
+            encoding: W3C.XML.Encoding? = nil,
+            namespaces: W3C.XML.Namespace.Processing = .checked
         ) {
             self.depth = depth
             self.limits = limits
+            self.namespaces = namespaces
+            declarations.namespaces = namespaces
             source = Source(encoding: encoding)
             position = Source.Mark().position
         }

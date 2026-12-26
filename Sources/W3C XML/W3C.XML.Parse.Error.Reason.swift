@@ -22,6 +22,8 @@ extension W3C.XML.Parse.Error {
 
         case invalidNamespaceName(String)
 
+        case namespaceConstraint(W3C.XML.Namespace.Constraint, name: String)
+
         case multipleRootElements
 
         case missingRootElement
@@ -75,6 +77,9 @@ extension W3C.XML.Parse.Error.Reason: CustomStringConvertible {
 
         case .invalidNamespaceName(let value):
             return "Namespace name is not an IRI reference: \(value)"
+
+        case .namespaceConstraint(let constraint, let name):
+            return "Namespace constraint \(constraint.rawValue) broken by: \(name)"
 
         case .multipleRootElements:
             return "Multiple root elements found"

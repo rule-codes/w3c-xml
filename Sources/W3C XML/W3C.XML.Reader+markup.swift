@@ -97,6 +97,9 @@ extension W3C.XML.Reader {
 
     mutating func close() {
         _ = open.popLast()
+        if namespaces == .checked {
+            bindings.leave()
+        }
         if open.isEmpty {
             phase = .epilogue
         }
@@ -115,7 +118,7 @@ extension W3C.XML.Reader {
     ) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
         let instruction: W3C.XML.Instruction
         do throws(W3C.XML.Parse.Fault) {
-            instruction = try W3C.XML.Parse.ProcessingInstruction<ArraySlice<Byte>>().parse(locating: &input)
+            instruction = try W3C.XML.Parse.ProcessingInstruction<ArraySlice<Byte>>(namespaces: namespaces).parse(locating: &input)
         } catch {
             throw self.error(error)
         }
@@ -190,6 +193,14 @@ extension W3C.XML.Reader {
             defaultedBytes = total - expandedBytes
         } catch {
             throw self.error(error)
+        }
+
+        if namespaces == .checked {
+            do throws(W3C.XML.Parse.Error.Reason) {
+                try bindings.enter(tag.name, attributes: tag.attributes, namespaces: tag.namespaces)
+            } catch {
+                throw self.error(error, at: start)
+            }
         }
 
         let event = emit(

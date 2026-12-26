@@ -17,11 +17,15 @@ extension W3C.XML.Entity.Declarations {
         return end
     }
 
-    static func instruction(_ bytes: ArraySlice<UInt8>, from start: Int) throws(W3C.XML.Parse.Fault) -> Int {
+    static func instruction(
+        _ bytes: ArraySlice<UInt8>,
+        from start: Int,
+        namespaces: W3C.XML.Namespace.Processing
+    ) throws(W3C.XML.Parse.Fault) -> Int {
         let end = try end(of: "?>", in: bytes, from: start + 2)
         var input = ArraySlice([Byte](bitPatterns: bytes[start..<end]))
         do throws(W3C.XML.Parse.Fault) {
-            _ = try W3C.XML.Parse.ProcessingInstruction<ArraySlice<Byte>>().parse(locating: &input)
+            _ = try W3C.XML.Parse.ProcessingInstruction<ArraySlice<Byte>>(namespaces: namespaces).parse(locating: &input)
         } catch {
             throw W3C.XML.Parse.Fault(reason: error.reason, offset: start + error.offset)
         }
@@ -54,8 +58,17 @@ extension W3C.XML.Entity.Declarations {
         return try mixedContent(bytes, from: first + 7)
     }
 
-    static func notationDeclaration(_ bytes: ArraySlice<UInt8>, from start: Int) throws(W3C.XML.Parse.Fault) -> Int {
-        var index = try word(bytes, from: requiredSpace(bytes, from: start))
+    static func notationDeclaration(
+        _ bytes: ArraySlice<UInt8>,
+        from start: Int,
+        namespaces: W3C.XML.Namespace.Processing
+    ) throws(W3C.XML.Parse.Fault) -> Int {
+        let nameStart = try requiredSpace(bytes, from: start)
+        var index = try word(bytes, from: nameStart)
+        if namespaces == .checked, bytes[nameStart..<index].contains(UInt8(ascii: ":")) {
+            let name = String(decoding: bytes[nameStart..<index], as: UTF8.self)
+            throw W3C.XML.Parse.Fault(reason: .namespaceConstraint(.noColon, name: name), offset: nameStart)
+        }
         index = try requiredSpace(bytes, from: index)
         guard let end = try externalID(bytes, from: index, allowingPublicOnly: true) else {
             throw W3C.XML.Parse.Fault(reason: .expected("external ID or public ID"), offset: index)

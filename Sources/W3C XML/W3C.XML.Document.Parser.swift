@@ -15,14 +15,18 @@ extension W3C.XML.Document {
 
         public var encoding: W3C.XML.Encoding?
 
+        public var namespaces: W3C.XML.Namespace.Processing
+
         public init(
             depth: Cardinal = 10000,
             limits: W3C.XML.Entity.Limits = W3C.XML.Entity.Limits(),
-            encoding: W3C.XML.Encoding? = nil
+            encoding: W3C.XML.Encoding? = nil,
+            namespaces: W3C.XML.Namespace.Processing = .checked
         ) {
             self.depth = depth
             self.limits = limits
             self.encoding = encoding
+            self.namespaces = namespaces
         }
     }
 }
@@ -90,7 +94,7 @@ extension W3C.XML.Document.Parser: Parsing {
             markup.seek(to: saved)
 
             if next == ASCII.Code.questionMark.byte {
-                prologue.append(.instruction(try W3C.XML.Parse.ProcessingInstruction<ArraySlice<Byte>>().parse(locating: &markup)))
+                prologue.append(.instruction(try W3C.XML.Parse.ProcessingInstruction<ArraySlice<Byte>>(namespaces: namespaces).parse(locating: &markup)))
             } else if next == ASCII.Code.exclamationPoint.byte, third == ASCII.Code.hyphen.byte {
                 prologue.append(.comment(try W3C.XML.Parse.Comment<ArraySlice<Byte>>().parse(locating: &markup)))
             } else if next == ASCII.Code.exclamationPoint.byte, third == ASCII.Code.D.byte {
@@ -108,6 +112,7 @@ extension W3C.XML.Document.Parser: Parsing {
         }
 
         var declarations = W3C.XML.Entity.Declarations()
+        declarations.namespaces = namespaces
         if let subset {
             var written = source.text
             written.seek(to: subset.end)
@@ -143,7 +148,7 @@ extension W3C.XML.Document.Parser: Parsing {
             }
         }
 
-        let root = try W3C.XML.Parse.element(&markup, depth: levels, declarations: declarations, limits: limits)
+        let root = try W3C.XML.Parse.element(&markup, depth: levels, declarations: declarations, limits: limits, namespaces: namespaces)
 
         var epilogue: [W3C.XML.Content] = []
         while true {
@@ -157,7 +162,7 @@ extension W3C.XML.Document.Parser: Parsing {
             markup.seek(to: saved)
 
             if next == ASCII.Code.questionMark.byte {
-                epilogue.append(.instruction(try W3C.XML.Parse.ProcessingInstruction<ArraySlice<Byte>>().parse(locating: &markup)))
+                epilogue.append(.instruction(try W3C.XML.Parse.ProcessingInstruction<ArraySlice<Byte>>(namespaces: namespaces).parse(locating: &markup)))
             } else if next == ASCII.Code.exclamationPoint.byte {
                 epilogue.append(.comment(try W3C.XML.Parse.Comment<ArraySlice<Byte>>().parse(locating: &markup)))
             } else {

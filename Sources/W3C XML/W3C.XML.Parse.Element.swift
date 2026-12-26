@@ -9,7 +9,8 @@ extension W3C.XML.Parse {
         _ input: inout ArraySlice<Byte>,
         depth: Int,
         declarations: W3C.XML.Entity.Declarations = W3C.XML.Entity.Declarations(),
-        limits: W3C.XML.Entity.Limits = W3C.XML.Entity.Limits()
+        limits: W3C.XML.Entity.Limits = W3C.XML.Entity.Limits(),
+        namespaces: W3C.XML.Namespace.Processing = .checked
     ) throws(Fault) -> W3C.XML.Element {
         guard depth > 0 else { throw Fault(reason: .depthExceeded(limit: depth), offset: input.startIndex) }
 
@@ -18,6 +19,10 @@ extension W3C.XML.Parse {
         var expandedBytes = declarations.expandedBytes
         var start = try tag.parse(locating: &input)
         try start.count(into: &expandedBytes, limit: limits.expandedBytes, at: opening)
+        var bindings = W3C.XML.Namespace.Bindings()
+        if namespaces == .checked {
+            try enter(start, into: &bindings, at: opening)
+        }
         var content: [W3C.XML.Content] = []
         var parents: [(start: StartTagOutput, opening: Int, content: [W3C.XML.Content])] = []
 
@@ -37,7 +42,7 @@ extension W3C.XML.Parse {
                 }
 
                 if second == ASCII.Code.questionMark.byte {
-                    content.append(.instruction(try ProcessingInstruction<ArraySlice<Byte>>().parse(locating: &input)))
+                    content.append(.instruction(try ProcessingInstruction<ArraySlice<Byte>>(namespaces: namespaces).parse(locating: &input)))
                     continue
                 }
 
@@ -59,6 +64,9 @@ extension W3C.XML.Parse {
                     opening = input.startIndex
                     start = try tag.parse(locating: &input)
                     try start.count(into: &expandedBytes, limit: limits.expandedBytes, at: opening)
+                    if namespaces == .checked {
+                        try enter(start, into: &bindings, at: opening)
+                    }
                     content = []
                     continue
                 }
@@ -80,9 +88,24 @@ extension W3C.XML.Parse {
                 content: content,
                 namespaces: start.namespaces
             )
+            if namespaces == .checked {
+                bindings.leave()
+            }
             guard let parent = parents.popLast() else { return element }
             (start, opening, content) = parent
             content.append(.element(element))
+        }
+    }
+
+    private static func enter(
+        _ tag: StartTagOutput,
+        into bindings: inout W3C.XML.Namespace.Bindings,
+        at offset: Int
+    ) throws(Fault) {
+        do throws(W3C.XML.Parse.Error.Reason) {
+            try bindings.enter(tag.name, attributes: tag.attributes, namespaces: tag.namespaces)
+        } catch {
+            throw Fault(reason: error, offset: offset)
         }
     }
 }

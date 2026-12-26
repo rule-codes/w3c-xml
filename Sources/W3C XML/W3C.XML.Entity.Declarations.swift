@@ -14,6 +14,8 @@ extension W3C.XML.Entity {
         var expandedBytes = 0
 
         var isProcessing = true
+
+        var namespaces = W3C.XML.Namespace.Processing.checked
     }
 }
 
@@ -34,7 +36,7 @@ extension W3C.XML.Entity.Declarations {
             } else if Self.starts(bytes, at: index, with: "<!--") {
                 index = try Self.comment(bytes, from: index)
             } else if Self.starts(bytes, at: index, with: "<?") {
-                index = try Self.instruction(bytes, from: index)
+                index = try Self.instruction(bytes, from: index, namespaces: namespaces)
             } else if byte == UInt8(ascii: "%") {
                 let (_, end) = try Self.name(bytes, from: index + 1)
                 guard end < bytes.endIndex, bytes[end] == UInt8(ascii: ";") else {
@@ -49,7 +51,7 @@ extension W3C.XML.Entity.Declarations {
             } else if Self.starts(bytes, at: index, with: "<!ELEMENT") {
                 index = try Self.elementDeclaration(bytes, from: index + 9)
             } else if Self.starts(bytes, at: index, with: "<!NOTATION") {
-                index = try Self.notationDeclaration(bytes, from: index + 10)
+                index = try Self.notationDeclaration(bytes, from: index + 10, namespaces: namespaces)
             } else {
                 throw W3C.XML.Parse.Fault(reason: .expected("markup declaration in the internal subset"), offset: index)
             }
@@ -69,6 +71,7 @@ extension W3C.XML.Entity.Declarations {
         }
 
         let (name, afterName) = try Self.name(bytes, from: index)
+        try checkUncolonized(name, at: index)
         index = try Self.requiredSpace(bytes, from: afterName)
 
         var replacement: [UInt8]? = nil
@@ -89,7 +92,9 @@ extension W3C.XML.Entity.Declarations {
             let afterSpace = Self.skipSpace(bytes, from: index)
             if afterSpace > index, Self.starts(bytes, at: afterSpace, with: "NDATA") {
                 index = try Self.requiredSpace(bytes, from: afterSpace + 5)
-                index = try Self.name(bytes, from: index).end
+                let (notation, end) = try Self.name(bytes, from: index)
+                try checkUncolonized(notation, at: index)
+                index = end
             }
         }
 
@@ -108,6 +113,11 @@ extension W3C.XML.Entity.Declarations {
         }
 
         return index + 1
+    }
+
+    func checkUncolonized(_ name: String, at offset: Int) throws(W3C.XML.Parse.Fault) {
+        guard namespaces == .checked, name.utf8.contains(UInt8(ascii: ":")) else { return }
+        throw W3C.XML.Parse.Fault(reason: .namespaceConstraint(.noColon, name: name), offset: offset)
     }
 
     static func reference(

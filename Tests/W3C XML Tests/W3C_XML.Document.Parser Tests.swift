@@ -49,7 +49,7 @@ extension `W3C.XML.Document.Parser Tests` {
             let error = #expect(throws: W3C.XML.Parse.Error.self) {
                 _ = try W3C.XML.Document(#"<?xml version="2.0"?><a/>"#)
             }
-            #expect(error?.reason == .expected("valid XML version (1.0 or 1.1)"))
+            #expect(error?.reason == .expected("XML version number (1. and digits)"))
         }
     }
 
