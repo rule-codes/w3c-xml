@@ -108,7 +108,7 @@ extension W3C.XML.Encoding.Text {
         return index == source.endIndex
     }
 
-    private static func width(of bytes: W3C.XML.Parse.ByteInput) -> Int? {
+    static func width(of bytes: W3C.XML.Parse.ByteInput) -> Int? {
         let width: Int
         let second: ClosedRange<UInt8>
         switch bytes[bytes.startIndex].bitPattern {
@@ -128,7 +128,7 @@ extension W3C.XML.Encoding.Text {
         return width
     }
 
-    private static func forbidden(in bytes: W3C.XML.Parse.ByteInput) -> Unicode.Scalar? {
+    static func forbidden(in bytes: W3C.XML.Parse.ByteInput) -> Unicode.Scalar? {
         let lead = bytes[bytes.startIndex].bitPattern
         if lead < 0x20 {
             return lead == 0x09 || lead == 0x0A || lead == 0x0D ? nil : Unicode.Scalar(lead)

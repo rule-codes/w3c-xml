@@ -1,3 +1,4 @@
+import ASCII
 import Byte
 import W3C
 
@@ -24,16 +25,8 @@ extension W3C.XML.Reader.Source {
                 (scalar, width) = (Unicode.Scalar(first), 1)
 
             case .utf8:
-                let length = first < 0x80 ? 1 : first & 0xE0 == 0xC0 ? 2 : first & 0xF0 == 0xE0 ? 3 : 4
-                if length > available, !isFinished { break scalars }
-                var units = raw[index..<(index + Swift::min(length, available))].lazy.map { $0.bitPattern }
-                    .makeIterator()
-                var parser = Unicode.UTF8.ForwardParser()
-                guard case .valid(let encoded) = parser.parseScalar(from: &units) else {
-                    reason = .invalidBytes(encoding)
-                    break scalars
-                }
-                (scalar, width) = (Unicode.UTF8.decode(encoded), encoded.count)
+                decodeRuns()
+                return
 
             case .utf16be, .utf16le:
                 if available < 2, !isFinished { break scalars }
@@ -64,6 +57,49 @@ extension W3C.XML.Reader.Source {
             append(scalar)
             index += width
         }
+        raw.removeFirst(index)
+    }
+
+    private mutating func decodeRuns() {
+        var index = 0
+        var run = 0
+        var follows = followsReturn
+        while index < raw.count {
+            let lead = raw[index].bitPattern
+            if lead >= 0x20, lead < 0x80 {
+                follows = false
+                index += 1
+                continue
+            }
+            var width = 1
+            if lead >= 0x80 {
+                let length = lead & 0xE0 == 0xC0 ? 2 : lead & 0xF0 == 0xE0 ? 3 : 4
+                if length > raw.count - index, !isFinished { break }
+                guard let valid = W3C.XML.Encoding.Text.width(of: raw[index...]) else {
+                    reason = .invalidBytes(.utf8)
+                    break
+                }
+                width = valid
+            }
+            if let scalar = W3C.XML.Encoding.Text.forbidden(in: raw[index...]) {
+                reason = .forbiddenCharacter(scalar)
+                break
+            }
+            let endsReturn = follows && lead == 0x0A
+            follows = lead == 0x0D
+            if follows || endsReturn {
+                append(run: raw[run..<index])
+                run = index + 1
+                if endsReturn {
+                    endReturn()
+                } else {
+                    append(run: [ASCII.Code.lf.byte][...])
+                }
+            }
+            index += width
+        }
+        append(run: raw[run..<index])
+        followsReturn = follows
         raw.removeFirst(index)
     }
 

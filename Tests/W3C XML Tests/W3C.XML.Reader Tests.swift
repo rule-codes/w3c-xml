@@ -142,6 +142,54 @@ struct `W3C.XML.Reader Tests` {
         #expect(marked.position.offset.description == "3")
     }
 
+    @Test(arguments: `W3C.XML.Encoding Tests`.ill + [[0x01], [0xEF, 0xBF, 0xBE], [0xEF, 0xBF, 0xBF], [0xFF]])
+    func `refuses a bad byte where the tree parser does, whole or in pieces`(bad: [UInt8]) {
+        let bytes = Self.bytes("<r>é\r\nü\r") + bad.map { Byte(bitPattern: $0) } + Self.bytes("</r>")
+        var expected: W3C.XML.Parse.Error?
+        do throws(W3C.XML.Parse.Error) {
+            var input = bytes[...]
+            _ = try W3C.XML.Document.Parser().parse(&input)
+        } catch {
+            expected = error
+        }
+        #expect(expected != nil)
+        for size in Self.sizes(bytes.count) {
+            #expect(Self.read(bytes, size: size).failure == expected, "piece size \(size)")
+        }
+    }
+
+    @Test
+    func `reads an end of line cut by the end of a piece as one line feed`() throws {
+        var reader = W3C.XML.Reader()
+        reader.append(Self.bytes("<r>a\r"))
+        _ = try reader.next()
+        #expect(try reader.next() == nil)
+        reader.append(Self.bytes("\nb<s/>\r"))
+        #expect(try reader.next() == .text("a\nb"))
+        #expect(try reader.next() == .start(name: "s", attributes: [], namespaces: []))
+        #expect(reader.position.offset.description == "7")
+        #expect(reader.position.location.description == "2:2")
+        #expect(try reader.next() == .end(name: "s"))
+        reader.append(Self.bytes("\n<t/></r>"))
+        #expect(try reader.next() == .text("\n"))
+        #expect(try reader.next() == .start(name: "t", attributes: [], namespaces: []))
+        #expect(reader.position.offset.description == "13")
+        #expect(reader.position.location.description == "3:1")
+    }
+
+    @Test
+    func `waits for the rest of a scalar cut by the end of a piece`() throws {
+        let scalar = Self.bytes("\u{1F600}")
+        for cut in 1..<scalar.count {
+            var reader = W3C.XML.Reader()
+            reader.append(Self.bytes("<r>") + scalar[..<cut])
+            _ = try reader.next()
+            #expect(try reader.next() == nil, "cut after \(cut) bytes")
+            reader.append(scalar[cut...] + Self.bytes("</r>"))
+            #expect(try reader.next() == .text("\u{1F600}"), "cut after \(cut) bytes")
+        }
+    }
+
     @Test
     func `gives what precedes a fault before the fault`() {
         let outcome = Self.read(Self.bytes("<r><a>1</a><b>2</a></r>"), size: 3)

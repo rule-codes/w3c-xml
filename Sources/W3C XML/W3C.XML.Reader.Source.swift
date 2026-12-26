@@ -21,7 +21,7 @@ extension W3C.XML.Reader {
 
         var raw: [Byte] = []
 
-        private var followsReturn = false
+        var followsReturn = false
 
         private var produced = 0
 
@@ -105,11 +105,7 @@ extension W3C.XML.Reader.Source {
         let endsReturn = followsReturn && scalar == "\n"
         followsReturn = scalar == "\r"
         if endsReturn {
-            if mark.written >= produced {
-                mark.offset += unit
-            } else {
-                returns.append(produced - 1)
-            }
+            endReturn()
         } else if scalar == "\r" {
             text.append(ASCII.Code.lf.byte)
             produced += 1
@@ -118,6 +114,19 @@ extension W3C.XML.Reader.Source {
                 text.append(Byte(bitPattern: byte))
                 produced += 1
             }
+        }
+    }
+
+    mutating func append(run bytes: ArraySlice<Byte>) {
+        text.append(contentsOf: bytes)
+        produced += bytes.count
+    }
+
+    mutating func endReturn() {
+        if mark.written >= produced {
+            mark.offset += unit
+        } else {
+            returns.append(produced - 1)
         }
     }
 
