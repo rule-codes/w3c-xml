@@ -160,6 +160,13 @@ extension `W3C.XML.Entity Tests` {
             #expect(error?.reason == .entityExpansionExceeded(limit: 10_000))
         }
 
+        private static func stream(_ text: String, limits: W3C.XML.Entity.Limits) throws(W3C.XML.Parse.Error) {
+            var reader = W3C.XML.Reader(limits: limits)
+            reader.append([Byte](utf8: text))
+            reader.finish()
+            while try reader.next() != nil {}
+        }
+
         @Test
         func `expansion may reach the size limit and not pass it`() throws {
             var limits = W3C.XML.Entity.Limits()
@@ -169,11 +176,13 @@ extension `W3C.XML.Entity Tests` {
             ] {
                 limits.expandedBytes = bytes
                 _ = try W3C.XML.Document(text, limits: limits)
+                try Self.stream(text, limits: limits)
                 limits.expandedBytes = bytes - 1
                 let error = #expect(throws: W3C.XML.Parse.Error.self) {
                     _ = try W3C.XML.Document(text, limits: limits)
                 }
                 #expect(error?.reason == .entityExpansionExceeded(limit: bytes - 1))
+                #expect(throws: try #require(error)) { try Self.stream(text, limits: limits) }
             }
         }
 
