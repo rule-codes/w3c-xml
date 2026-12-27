@@ -6,171 +6,149 @@ import W3C
 
 extension W3C.XML.Entity.Declarations {
 
-    static func comment(_ bytes: ArraySlice<UInt8>, from start: Int) throws(W3C.XML.Parse.Fault) -> Int {
-        let end = try end(of: "-->", in: bytes, from: start + 4)
-        var input = ArraySlice([Byte](bitPatterns: bytes[start..<end]))
-        do throws(W3C.XML.Parse.Fault) {
-            _ = try W3C.XML.Parse.Comment<ArraySlice<Byte>>().parse(locating: &input)
-        } catch {
-            throw W3C.XML.Parse.Fault(reason: error.reason, offset: start + error.offset)
+    static func elementDeclaration(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Fault) {
+        try requireSpace(&input)
+        _ = try word(&input)
+        guard !input.isEmpty else {
+            throw W3C.XML.Parse.Fault(reason: .unexpectedEndOfInput(expected: ">"), offset: input.startIndex)
         }
-        return end
+        try requireSpace(&input)
+        if !input.xmlMatch("EMPTY"), !input.xmlMatch("ANY") {
+            try contentModel(&input)
+        }
+        try close(&input, after: "element")
     }
 
-    static func instruction(
-        _ bytes: ArraySlice<UInt8>,
-        from start: Int,
-        namespaces: W3C.XML.Namespace.Processing
-    ) throws(W3C.XML.Parse.Fault) -> Int {
-        let end = try end(of: "?>", in: bytes, from: start + 2)
-        var input = ArraySlice([Byte](bitPatterns: bytes[start..<end]))
-        do throws(W3C.XML.Parse.Fault) {
-            _ = try W3C.XML.Parse.ProcessingInstruction<ArraySlice<Byte>>(namespaces: namespaces).parse(locating: &input)
-        } catch {
-            throw W3C.XML.Parse.Fault(reason: error.reason, offset: start + error.offset)
+    private static func contentModel(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Fault) {
+        guard input.first == ASCII.Code.leftParenthesis.byte else {
+            throw W3C.XML.Parse.Fault(reason: .expected("content specification"), offset: input.startIndex)
         }
-        return end
+        var rest = input.dropFirst()
+        skipSpace(&rest)
+        guard rest.xmlMatch("#PCDATA") else { return try elementContent(&input) }
+        input = rest
+        try mixedContent(&input)
     }
 
-    static func elementDeclaration(_ bytes: ArraySlice<UInt8>, from start: Int) throws(W3C.XML.Parse.Fault) -> Int {
-        var index = try word(bytes, from: requiredSpace(bytes, from: start))
-        guard index < bytes.endIndex else {
-            throw W3C.XML.Parse.Fault(reason: .unexpectedEndOfInput(expected: ">"), offset: index)
+    func notationDeclaration(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Fault) {
+        try Self.requireSpace(&input)
+        let start = input.startIndex
+        try checkUncolonized(Self.word(&input), at: start)
+        try Self.requireSpace(&input)
+        guard try Self.externalID(&input, allowingPublicOnly: true) else {
+            throw W3C.XML.Parse.Fault(reason: .expected("external ID or public ID"), offset: input.startIndex)
         }
-        index = try requiredSpace(bytes, from: index)
-        let end =
-            if starts(bytes, at: index, with: "EMPTY") {
-                index + 5
-            } else if starts(bytes, at: index, with: "ANY") {
-                index + 3
-            } else {
-                try contentModel(bytes, from: index)
-            }
-        return try close(bytes, from: end, after: "element")
-    }
-
-    private static func contentModel(_ bytes: ArraySlice<UInt8>, from start: Int) throws(W3C.XML.Parse.Fault) -> Int {
-        guard starts(bytes, at: start, with: "(") else {
-            throw W3C.XML.Parse.Fault(reason: .expected("content specification"), offset: start)
-        }
-        let first = skipSpace(bytes, from: start + 1)
-        guard starts(bytes, at: first, with: "#PCDATA") else { return try elementContent(bytes, from: start) }
-        return try mixedContent(bytes, from: first + 7)
-    }
-
-    static func notationDeclaration(
-        _ bytes: ArraySlice<UInt8>,
-        from start: Int,
-        namespaces: W3C.XML.Namespace.Processing
-    ) throws(W3C.XML.Parse.Fault) -> Int {
-        let nameStart = try requiredSpace(bytes, from: start)
-        var index = try word(bytes, from: nameStart)
-        if namespaces == .checked, bytes[nameStart..<index].contains(UInt8(ascii: ":")) {
-            let name = String(decoding: bytes[nameStart..<index], as: UTF8.self)
-            throw W3C.XML.Parse.Fault(reason: .namespaceConstraint(.noColon, name: name), offset: nameStart)
-        }
-        index = try requiredSpace(bytes, from: index)
-        guard let end = try externalID(bytes, from: index, allowingPublicOnly: true) else {
-            throw W3C.XML.Parse.Fault(reason: .expected("external ID or public ID"), offset: index)
-        }
-        return try close(bytes, from: end, after: "notation")
+        try Self.close(&input, after: "notation")
     }
 
     static func externalID(
-        _ bytes: ArraySlice<UInt8>,
-        from start: Int,
+        _ input: inout ArraySlice<Byte>,
         allowingPublicOnly: Bool = false
-    ) throws(W3C.XML.Parse.Fault) -> Int? {
-        if starts(bytes, at: start, with: "SYSTEM") {
-            return try literal(bytes, from: requiredSpace(bytes, from: start + 6)).end
+    ) throws(W3C.XML.Parse.Fault) -> Bool {
+        if input.xmlMatch("SYSTEM") {
+            try requireSpace(&input)
+            _ = try literal(&input)
+            return true
         }
-        guard starts(bytes, at: start, with: "PUBLIC") else { return nil }
-        let (identifier, end) = try literal(bytes, from: requiredSpace(bytes, from: start + 6))
-        if let index = identifier.firstIndex(where: { !W3C.XML.isPublicIdentifierChar(Byte(bitPattern: $0)) }) {
+        guard input.xmlMatch("PUBLIC") else { return false }
+        try requireSpace(&input)
+        let identifier = try literal(&input)
+        if let index = identifier.firstIndex(where: { !W3C.XML.isPublicIdentifierChar($0) }) {
             throw W3C.XML.Parse.Fault(reason: .expected("a character of a public identifier"), offset: index)
         }
         if allowingPublicOnly {
-            let next = skipSpace(bytes, from: end)
-            guard next < bytes.endIndex, bytes[next] == UInt8(ascii: "\"") || bytes[next] == UInt8(ascii: "'") else {
-                return end
-            }
+            var rest = input
+            skipSpace(&rest)
+            guard isQuote(rest.first) else { return true }
         }
-        return try literal(bytes, from: requiredSpace(bytes, from: end)).end
+        try requireSpace(&input)
+        _ = try literal(&input)
+        return true
     }
 
     private static func close(
-        _ bytes: ArraySlice<UInt8>,
-        from start: Int,
+        _ input: inout ArraySlice<Byte>,
         after declaration: String
-    ) throws(W3C.XML.Parse.Fault) -> Int {
-        let index = skipSpace(bytes, from: start)
-        guard index < bytes.endIndex else {
-            throw W3C.XML.Parse.Fault(reason: .unexpectedEndOfInput(expected: ">"), offset: index)
+    ) throws(W3C.XML.Parse.Fault) {
+        skipSpace(&input)
+        guard let byte = input.first else {
+            throw W3C.XML.Parse.Fault(reason: .unexpectedEndOfInput(expected: ">"), offset: input.startIndex)
         }
-        guard bytes[index] == UInt8(ascii: ">") else {
-            throw W3C.XML.Parse.Fault(reason: .expected("> after \(declaration) declaration"), offset: index)
+        guard byte == ASCII.Code.greaterThanSign.byte else {
+            throw W3C.XML.Parse.Fault(reason: .expected("> after \(declaration) declaration"), offset: input.startIndex)
         }
-        return index + 1
+        input = input.dropFirst()
     }
 
-    private static func word(_ bytes: ArraySlice<UInt8>, from start: Int) throws(W3C.XML.Parse.Fault) -> Int {
-        let end = bytes[start...].firstIndex { isSpace($0) || "()|,?*+>".utf8.contains($0) } ?? bytes.endIndex
-        guard try name(bytes[..<end], from: start).end == end else {
+    private static func word(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Fault) -> String {
+        let start = input.startIndex
+        var word = input.prefix { !W3C.XML.isWhitespace($0) && !"()|,?*+>".utf8.contains($0.bitPattern) }
+        input = input.dropFirst(word.count)
+        let name = try name(&word)
+        guard word.isEmpty else {
             throw W3C.XML.Parse.Fault(reason: .invalidName, offset: start)
         }
-        return end
+        return name
     }
 
-    private static func mixedContent(_ bytes: ArraySlice<UInt8>, from start: Int) throws(W3C.XML.Parse.Fault) -> Int {
-        var index = skipSpace(bytes, from: start)
+    private static func mixedContent(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Fault) {
+        skipSpace(&input)
         var hasNames = false
-        while starts(bytes, at: index, with: "|") {
-            index = skipSpace(bytes, from: try word(bytes, from: skipSpace(bytes, from: index + 1)))
+        while input.first == ASCII.Code.verticalLine.byte {
+            input = input.dropFirst()
+            skipSpace(&input)
+            _ = try word(&input)
+            skipSpace(&input)
             hasNames = true
         }
-        guard starts(bytes, at: index, with: ")") else {
-            throw W3C.XML.Parse.Fault(reason: .expected("| or )"), offset: index)
+        guard input.first == ASCII.Code.rightParenthesis.byte else {
+            throw W3C.XML.Parse.Fault(reason: .expected("| or )"), offset: input.startIndex)
         }
-        if starts(bytes, at: index + 1, with: "*") {
-            return index + 2
+        let rest = input.dropFirst()
+        if rest.first == ASCII.Code.asterisk.byte {
+            input = rest.dropFirst()
+            return
         }
         guard !hasNames else {
-            throw W3C.XML.Parse.Fault(reason: .expected(")*"), offset: index)
+            throw W3C.XML.Parse.Fault(reason: .expected(")*"), offset: input.startIndex)
         }
-        return index + 1
+        input = rest
     }
 
-    private static func elementContent(_ bytes: ArraySlice<UInt8>, from start: Int) throws(W3C.XML.Parse.Fault) -> Int {
-        var separators: [UInt8?] = []
-        var index = start
-        repeat {
-            while starts(bytes, at: index, with: "(") {
+    private static func elementContent(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Fault) {
+        var separators: [Byte?] = []
+        while true {
+            while input.first == ASCII.Code.leftParenthesis.byte {
                 separators.append(nil)
-                index = skipSpace(bytes, from: index + 1)
+                input = input.dropFirst()
+                skipSpace(&input)
             }
-            index = occurrence(bytes, from: try word(bytes, from: index))
+            _ = try word(&input)
+            skipOccurrence(&input)
+            skipSpace(&input)
 
-            var next = skipSpace(bytes, from: index)
-            while starts(bytes, at: next, with: ")") {
-                separators.removeLast()
-                index = occurrence(bytes, from: next + 1)
-                guard !separators.isEmpty else { return index }
-                next = skipSpace(bytes, from: index)
+            while input.first == ASCII.Code.rightParenthesis.byte {
+                _ = separators.popLast()
+                input = input.dropFirst()
+                skipOccurrence(&input)
+                guard !separators.isEmpty else { return }
+                skipSpace(&input)
             }
 
-            guard next < bytes.endIndex, bytes[next] == UInt8(ascii: "|") || bytes[next] == UInt8(ascii: ",") else {
-                throw W3C.XML.Parse.Fault(reason: .expected("|, a comma or )"), offset: next)
+            guard let byte = input.first, byte == ASCII.Code.verticalLine.byte || byte == ASCII.Code.comma.byte else {
+                throw W3C.XML.Parse.Fault(reason: .expected("|, a comma or )"), offset: input.startIndex)
             }
-            if let separator = separators.removeLast(), separator != bytes[next] {
-                throw W3C.XML.Parse.Fault(reason: .expected("one separator in a group"), offset: next)
+            if let open = separators.popLast(), let separator = open, separator != byte {
+                throw W3C.XML.Parse.Fault(reason: .expected("one separator in a group"), offset: input.startIndex)
             }
-            separators.append(bytes[next])
-            index = skipSpace(bytes, from: next + 1)
-        } while true
+            separators.append(byte)
+            input = input.dropFirst()
+            skipSpace(&input)
+        }
     }
 
-    private static func occurrence(_ bytes: ArraySlice<UInt8>, from start: Int) -> Int {
-        guard start < bytes.endIndex, "?*+".utf8.contains(bytes[start]) else { return start }
-        return start + 1
+    private static func skipOccurrence(_ input: inout ArraySlice<Byte>) {
+        guard let byte = input.first, "?*+".utf8.contains(byte.bitPattern) else { return }
+        input = input.dropFirst()
     }
 }

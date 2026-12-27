@@ -18,7 +18,7 @@ extension W3C.XML.Parse {
         let tag = Start<ArraySlice<Byte>>(attributes: declarations.attributes)
         var expandedBytes = declarations.expandedBytes
         var start = try tag.parse(locating: &input)
-        try start.count(into: &expandedBytes, limit: limits.expandedBytes, at: opening)
+        try start.count(into: &expandedBytes, limits: limits, at: opening)
         var bindings = W3C.XML.Namespace.Bindings()
         if namespaces == .checked {
             try enter(start, into: &bindings, at: opening)
@@ -63,7 +63,7 @@ extension W3C.XML.Parse {
                     parents.append((start, opening, content))
                     opening = input.startIndex
                     start = try tag.parse(locating: &input)
-                    try start.count(into: &expandedBytes, limit: limits.expandedBytes, at: opening)
+                    try start.count(into: &expandedBytes, limits: limits, at: opening)
                     if namespaces == .checked {
                         try enter(start, into: &bindings, at: opening)
                     }

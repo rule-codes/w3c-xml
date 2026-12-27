@@ -1,3 +1,4 @@
+import Byte
 import Testing
 
 @testable import W3C_XML
@@ -56,6 +57,30 @@ extension `W3C.XML.Entity Tests` {
         func `references in CDATA and comments are not expanded`() throws {
             let doc = try W3C.XML.Document(#"<!DOCTYPE a [<!ENTITY e "x">]><a><![CDATA[&e;]]><!--&e;--></a>"#)
             #expect(doc.root.content == [.cdata("&e;"), .comment("&e;")])
+        }
+
+        @Test
+        func `an entity is included after each section that keeps its reference as text`() throws {
+            let doc = try W3C.XML.Document(
+                #"<!DOCTYPE a [<!ENTITY e "x">]><a><![CDATA[&e;]]>&e;<!--&e;-->&e;<?p &e;?>&e;</a>"#
+            )
+            #expect(
+                doc.root.content == [
+                    .cdata("&e;"), .text("x"), .comment("&e;"), .text("x"),
+                    .instruction(W3C.XML.Instruction(target: "p", data: "&e;")), .text("x"),
+                ]
+            )
+        }
+
+        @Test
+        func `an apostrophe in replacement text ends no attribute value`() throws {
+            let doc = try W3C.XML.Document(#"<!DOCTYPE a [<!ENTITY q "it's">]><a t='&q;'/>"#)
+            #expect(doc.root.attribute("t") == "it's")
+        }
+
+        @Test(arguments: [("lt", "<"), ("gt", ">"), ("amp", "&"), ("apos", "'"), ("quot", "\"")] as [(String, Unicode.Scalar)])
+        func `the five predefined entities have their character`(name: String, scalar: Unicode.Scalar) {
+            #expect(W3C.XML.Entity.predefined(name) == scalar)
         }
 
         @Test
@@ -133,6 +158,59 @@ extension `W3C.XML.Entity Tests` {
                 )
             }
             #expect(error?.reason == .entityExpansionExceeded(limit: 10_000))
+        }
+
+        @Test
+        func `expansion may reach the size limit and not pass it`() throws {
+            var limits = W3C.XML.Entity.Limits()
+            for (text, bytes) in [
+                (#"<!DOCTYPE a [<!ENTITY e "123">]><a>&e;&e;</a>"#, 6),
+                (#"<!DOCTYPE a [<!ATTLIST a b CDATA "1234">]><a/>"#, 5),
+            ] {
+                limits.expandedBytes = bytes
+                _ = try W3C.XML.Document(text, limits: limits)
+                limits.expandedBytes = bytes - 1
+                let error = #expect(throws: W3C.XML.Parse.Error.self) {
+                    _ = try W3C.XML.Document(text, limits: limits)
+                }
+                #expect(error?.reason == .entityExpansionExceeded(limit: bytes - 1))
+            }
+        }
+
+        @Test
+        func `a total that no integer holds is over the limit`() {
+            var limits = W3C.XML.Entity.Limits()
+            limits.expandedBytes = .max
+            var total = Int.max - 1
+            #expect(throws: Never.self) { try limits.count(1, into: &total) }
+            #expect(total == .max)
+            #expect(throws: W3C.XML.Parse.Error.Reason.entityExpansionExceeded(limit: .max)) {
+                try limits.count(1, into: &total)
+            }
+        }
+
+        @Test(
+            arguments: [
+                ("&e", .expected(";")), ("&;", .invalidName), ("&e e;", .expected(";")),
+                ("<!-- &e;", .unexpectedEndOfInput(expected: "-->")), ("&close;", .expected("well-formed replacement text for entity close")),
+            ] as [(String, W3C.XML.Parse.Error.Reason)]
+        )
+        func `a malformed document with entities is refused for its own mistake`(content: String, reason: W3C.XML.Parse.Error.Reason) {
+            let error = #expect(throws: W3C.XML.Parse.Error.self) {
+                _ = try W3C.XML.Document(#"<!DOCTYPE a [<!ENTITY e "x"><!ENTITY close "</x><x>">]><a>\#(content)"#)
+            }
+            #expect(error?.reason == reason)
+        }
+
+        @Test
+        func `a quoted value without its end is refused at the end of the subset`() {
+            var declarations = W3C.XML.Entity.Declarations()
+            let subset = [Byte](utf8: "<!ENTITY e 'é")
+            let fault = #expect(throws: W3C.XML.Parse.Fault.self) {
+                try declarations.read(subset[...], isStandalone: false, limits: W3C.XML.Entity.Limits(), depth: 1)
+            }
+            #expect(fault?.reason == .unexpectedEndOfInput(expected: "'"))
+            #expect(fault?.offset == subset.count)
         }
 
         @Test

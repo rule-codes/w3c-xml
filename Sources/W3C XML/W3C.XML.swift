@@ -49,17 +49,20 @@ extension W3C.XML {
 
     @inlinable
     public static func isASCIINameStartChar(_ byte: Byte) -> Bool {
-        byte == ASCII.Code.colon.byte
-            || (ASCII.Code.A.byte.bitPattern...ASCII.Code.Z.byte.bitPattern).contains(byte.bitPattern)
-            || byte == ASCII.Code.underline.byte
-            || (ASCII.Code.a.byte.bitPattern...ASCII.Code.z.byte.bitPattern).contains(byte.bitPattern)
+        switch byte.bitPattern {
+        case 0x3A, 0x41...0x5A, 0x5F, 0x61...0x7A: true
+
+        default: false
+        }
     }
 
     @inlinable
     public static func isASCIINameChar(_ byte: Byte) -> Bool {
-        isASCIINameStartChar(byte) || byte == ASCII.Code.hyphen.byte
-            || byte == ASCII.Code.period.byte
-            || (ASCII.Code.`0`.byte.bitPattern...ASCII.Code.`9`.byte.bitPattern).contains(byte.bitPattern)
+        switch byte.bitPattern {
+        case 0x2D, 0x2E, 0x30...0x39: true
+
+        default: isASCIINameStartChar(byte)
+        }
     }
 }
 
@@ -80,9 +83,10 @@ extension W3C.XML {
 
     @inlinable
     package static func isPublicIdentifierChar(_ byte: Byte) -> Bool {
-        (ASCII.Code.A.byte.bitPattern...ASCII.Code.Z.byte.bitPattern).contains(byte.bitPattern)
-            || (ASCII.Code.a.byte.bitPattern...ASCII.Code.z.byte.bitPattern).contains(byte.bitPattern)
-            || (ASCII.Code.`0`.byte.bitPattern...ASCII.Code.`9`.byte.bitPattern).contains(byte.bitPattern)
-            || publicIdentifierPunctuation.contains(byte)
+        switch byte.bitPattern {
+        case 0x30...0x39, 0x41...0x5A, 0x61...0x7A: true
+
+        default: publicIdentifierPunctuation.contains(byte)
+        }
     }
 }

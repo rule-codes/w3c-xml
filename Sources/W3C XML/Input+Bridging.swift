@@ -22,12 +22,33 @@ extension Cursor.`Protocol` where Element: Copyable & Escapable, Failure == Neve
 
 extension Cursor.`Protocol` where Element == Byte, Failure == Never {
     @inlinable
-    package mutating func xmlSkipByteOrderMark() -> Bool {
+    package mutating func xmlMatch(_ literal: String) -> Bool {
         let saved = checkpoint
-        if next()?.bitPattern == 0xEF, next()?.bitPattern == 0xBB, next()?.bitPattern == 0xBF {
-            return true
+        for expected in literal.utf8 {
+            guard next()?.bitPattern == expected else {
+                seek(to: saved)
+                return false
+            }
         }
+        return true
+    }
+
+    @inlinable
+    package mutating func xmlString(ofNext count: Int) -> String {
+        String(unsafeUninitializedCapacity: count) { buffer in
+            var written = 0
+            while written < buffer.count, written < count, let byte = next() {
+                unsafe buffer.initializeElement(at: written, to: byte.bitPattern)
+                written += 1
+            }
+            return written
+        }
+    }
+
+    @inlinable
+    package mutating func xmlSkipByteOrderMark() {
+        let saved = checkpoint
+        if next()?.bitPattern == 0xEF, next()?.bitPattern == 0xBB, next()?.bitPattern == 0xBF { return }
         seek(to: saved)
-        return false
     }
 }

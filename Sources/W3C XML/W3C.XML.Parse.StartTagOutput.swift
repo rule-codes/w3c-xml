@@ -52,10 +52,15 @@ extension W3C.XML.Parse.StartTagOutput {
         seen = nil
     }
 
-    func count(into expandedBytes: inout Int, limit: Int, at offset: Int) throws(W3C.XML.Parse.Fault) {
-        expandedBytes += defaultedBytes
-        guard expandedBytes <= limit else {
-            throw W3C.XML.Parse.Fault(reason: .entityExpansionExceeded(limit: limit), offset: offset)
+    func count(
+        into expandedBytes: inout Int,
+        limits: W3C.XML.Entity.Limits,
+        at offset: Int
+    ) throws(W3C.XML.Parse.Fault) {
+        do throws(W3C.XML.Parse.Error.Reason) {
+            try limits.count(defaultedBytes, into: &expandedBytes)
+        } catch {
+            throw W3C.XML.Parse.Fault(reason: error, offset: offset)
         }
     }
 

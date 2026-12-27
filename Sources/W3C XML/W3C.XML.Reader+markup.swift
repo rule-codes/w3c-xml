@@ -143,7 +143,7 @@ extension W3C.XML.Reader {
         from start: Int
     ) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
         guard !hasDoctype else { throw error(.expected("one DOCTYPE"), at: start) }
-        var subset: (start: ArraySlice<Byte>.Checkpoint, end: ArraySlice<Byte>.Checkpoint)?
+        var subset: (start: ArraySlice<Byte>, rest: ArraySlice<Byte>)?
         let doctype: W3C.XML.Doctype
         do throws(W3C.XML.Parse.Error.Reason) {
             doctype = try W3C.XML.Parse.Doctype<ArraySlice<Byte>>().parse(&input, subset: &subset)
@@ -152,11 +152,7 @@ extension W3C.XML.Reader {
         }
         hasDoctype = true
         if let subset {
-            var written = source.text[start..<input.startIndex]
-            written.seek(to: subset.end)
-            let end = written.startIndex
-            written.seek(to: subset.start)
-            try declare(written[..<end])
+            try declare(subset.start.dropLast(subset.rest.count))
         }
         return emit(.doctype(doctype), from: start, to: input.startIndex)
     }
@@ -165,13 +161,13 @@ extension W3C.XML.Reader {
         let levels = Int(clamping: depth)
         do throws(W3C.XML.Parse.Fault) {
             try declarations.read(
-                ArraySlice(subset.map { $0.bitPattern }),
+                subset,
                 isStandalone: declaration?.standalone == true,
                 limits: limits,
                 depth: levels
             )
         } catch {
-            throw self.error(error.reason, at: subset.startIndex + error.offset)
+            throw self.error(error)
         }
         guard !declarations.isEmpty else { return }
         expansion = W3C.XML.Entity.Expansion(declarations: declarations, limits: limits, depth: levels)
@@ -189,7 +185,7 @@ extension W3C.XML.Reader {
             tag = try W3C.XML.Parse.Start<ArraySlice<Byte>>(attributes: declarations.attributes).parse(locating: &input)
             let expandedBytes = expansion?.expandedBytes ?? declarations.expandedBytes
             var total = expandedBytes + defaultedBytes
-            try tag.count(into: &total, limit: limits.expandedBytes, at: start)
+            try tag.count(into: &total, limits: limits, at: start)
             defaultedBytes = total - expandedBytes
         } catch {
             throw self.error(error)

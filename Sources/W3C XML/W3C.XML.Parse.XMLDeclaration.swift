@@ -93,7 +93,7 @@ extension W3C.XML.Parse.XMLDeclaration {
     package func isVersionNumber(_ number: String) -> Bool {
         let digits = number.utf8.dropFirst(2)
         return number.utf8.starts(with: "1.".utf8) && !digits.isEmpty
-            && digits.allSatisfy { UInt8(ascii: "0")...UInt8(ascii: "9") ~= $0 }
+            && digits.allSatisfy { 0x30...0x39 ~= $0 }
     }
 
     @inlinable
@@ -117,23 +117,18 @@ extension W3C.XML.Parse.XMLDeclaration {
         }
         input.seek(to: start)
 
-        let value = String(unsafeUninitializedCapacity: count) { buffer in
-            for index in 0..<count {
-                unsafe buffer[index] = input.next().map { $0.bitPattern } ?? 0
-            }
-            return count
-        }
+        let value = input.xmlString(ofNext: count)
         _ = input.next()
 
         return value
     }
 
     @inlinable
-    package func matchSeparated(_ input: inout Input, _ string: StaticString) throws(Failure) -> Bool {
+    package func matchSeparated(_ input: inout Input, _ string: String) throws(Failure) -> Bool {
         let saved = input.checkpoint
         let isSeparated = input.xmlPeek().map { W3C.XML.isWhitespace($0) } ?? false
         W3C.XML.Parse.Whitespace<Input>().parse(&input)
-        guard matchLiteral(&input, string) else {
+        guard input.xmlMatch(string) else {
             input.seek(to: saved)
             return false
         }
@@ -149,20 +144,5 @@ extension W3C.XML.Parse.XMLDeclaration {
         }
         return W3C.XML.isASCIINameStartChar(first)
             && letters.allSatisfy { W3C.XML.isASCIINameChar($0) && $0 != ASCII.Code.colon.byte }
-    }
-
-    @inlinable
-    package func matchLiteral(_ input: inout Input, _ string: StaticString) -> Bool {
-        precondition(string.hasPointerRepresentation)
-
-        let saved = input.checkpoint
-        for offset in 0..<string.utf8CodeUnitCount {
-            guard let actual = input.xmlPeek(), unsafe actual.underlying == string.utf8Start[offset] else {
-                input.seek(to: saved)
-                return false
-            }
-            _ = input.next()
-        }
-        return true
     }
 }

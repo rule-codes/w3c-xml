@@ -23,6 +23,25 @@ struct `W3C.XML.Element Tests` {
     }
 
     @Test
+    func `a descendant is found below a child that has another name`() throws {
+        let list = try W3C.XML.fragment("<a><b><c><d/></c></b><d>later</d></a>")
+        #expect(list.descendant("d")?.content.isEmpty == true)
+    }
+
+    @Test
+    func `a child is found by its place, and none past the last`() throws {
+        let list = try W3C.XML.fragment("<a>t<b/><c/></a>")
+        #expect(list[Ordinal(UInt(0))]?.name == "b")
+        #expect(list[Ordinal(UInt(1))]?.name == "c")
+        #expect(list[Ordinal(UInt(2))] == nil)
+    }
+
+    @Test
+    func `text content joins text and character data, and passes over the rest`() throws {
+        #expect(try W3C.XML.fragment("<a>x<![CDATA[<y>]]><!--n--><b>n</b>z</a>").textContent == "x<y>z")
+    }
+
+    @Test
     func `an attribute is found by its local name whatever its prefix`() throws {
         let element = try W3C.XML.fragment("<a xmlns:r=\"urn:r\" r:id=\"rId1\"/>")
         #expect(element.attribute(local: "id") == "rId1")

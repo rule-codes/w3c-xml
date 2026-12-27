@@ -114,9 +114,9 @@ extension W3C.XML.Reader {
         guard written.contains(ASCII.Code.ampersand.byte) else { return false }
 
         expansion.inclusions = []
-        let output: [UInt8]
+        let output: [Byte]
         do throws(W3C.XML.Parse.Error.Reason) {
-            output = try expansion.markup(written.map { $0.bitPattern })
+            output = try expansion.markup(Swift::Array(written)[...])
         } catch {
             throw self.error(error, at: source.head + expansion.reference)
         }

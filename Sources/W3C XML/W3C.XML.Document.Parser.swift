@@ -79,7 +79,7 @@ extension W3C.XML.Document.Parser: Parsing {
         }
 
         var doctype: W3C.XML.Doctype?
-        var subset: (start: Input.Checkpoint, end: Input.Checkpoint)?
+        var subset: (start: Input, rest: Input)?
         var prologue: [W3C.XML.Content] = []
         while true {
             W3C.XML.Parse.Whitespace<ArraySlice<Byte>>().parse(&markup)
@@ -114,21 +114,12 @@ extension W3C.XML.Document.Parser: Parsing {
         var declarations = W3C.XML.Entity.Declarations()
         declarations.namespaces = namespaces
         if let subset {
-            var written = source.text
-            written.seek(to: subset.end)
-            let end = written.startIndex
-            written.seek(to: subset.start)
-            written = written[..<end]
-            do throws(W3C.XML.Parse.Fault) {
-                try declarations.read(
-                    ArraySlice(written.map { $0.bitPattern }),
-                    isStandalone: declaration?.standalone == true,
-                    limits: limits,
-                    depth: levels
-                )
-            } catch {
-                throw W3C.XML.Parse.Fault(reason: error.reason, offset: written.startIndex + error.offset)
-            }
+            try declarations.read(
+                subset.start.dropLast(subset.rest.count),
+                isStandalone: declaration?.standalone == true,
+                limits: limits,
+                depth: levels
+            )
             if !declarations.isEmpty {
                 var expansion = W3C.XML.Entity.Expansion(
                     declarations: declarations,
@@ -136,14 +127,14 @@ extension W3C.XML.Document.Parser: Parsing {
                     depth: levels
                 )
                 let start = markup.startIndex
-                let expanded: [UInt8]
+                let expanded: [Byte]
                 do throws(W3C.XML.Parse.Error.Reason) {
-                    expanded = try expansion.markup(markup.map { $0.bitPattern })
+                    expanded = try expansion.markup(markup)
                 } catch {
-                    throw W3C.XML.Parse.Fault(reason: error, offset: start + expansion.reference)
+                    throw W3C.XML.Parse.Fault(reason: error, offset: expansion.reference)
                 }
                 source.expand(from: start, expansion.inclusions)
-                markup = ArraySlice(expanded.map(Byte.init(bitPattern:)))
+                markup = ArraySlice(expanded)
                 declarations.expandedBytes = expansion.expandedBytes
             }
         }

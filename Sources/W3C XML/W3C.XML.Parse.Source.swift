@@ -68,7 +68,7 @@ extension W3C.XML.Parse.Source {
         case .utf8, .ascii, .iso8859_1:
             var source = input
             if encoding == .utf8 {
-                _ = source.xmlSkipByteOrderMark()
+                source.xmlSkipByteOrderMark()
             }
             var offset = source.startIndex - input.startIndex
             var produced = 0
@@ -94,8 +94,8 @@ extension W3C.XML.Parse.Source {
             return expansion.start + index
         }
         guard index >= inclusion.expanded.upperBound else {
-            return expansion.start + inclusion.reference.lowerBound
+            return inclusion.reference.lowerBound
         }
-        return expansion.start + inclusion.reference.upperBound + (index - inclusion.expanded.upperBound)
+        return inclusion.reference.upperBound + (index - inclusion.expanded.upperBound)
     }
 }

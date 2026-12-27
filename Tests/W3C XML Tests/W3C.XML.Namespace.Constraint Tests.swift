@@ -45,6 +45,7 @@ struct `W3C.XML.Namespace.Constraint Tests` {
         "<x xmlns:n1='http://www.w3.org' xmlns='http://www.w3.org'><good a='1' b='2'/><good a='1' n1:a='2'/></x>",
         "<x xmlns:p='urn:a'><y xmlns:p='urn:b'><p:z/></y><p:z/></x>",
         "<x xmlns=''/>",
+        "<x xmlns:p='urn:a' xmlns:q='urn:b' p:a='1' q:a='2' xml:a='3'/>",
         "<x xml:lang='en' xmlns:xml='http://www.w3.org/XML/1998/namespace'/>",
         "<!DOCTYPE x [<!ATTLIST x xmlns:p CDATA 'urn:a'>]><x p:a='1'/>",
     ]

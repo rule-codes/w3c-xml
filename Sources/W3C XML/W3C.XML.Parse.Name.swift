@@ -37,7 +37,7 @@ extension W3C.XML.Parse.Name {
                 input.seek(to: start)
                 throw .invalidName
             }
-            length = UTF8.width(scalar)
+            length = scalar.utf8.count
         }
 
         while let byte = input.xmlPeek() {
@@ -52,7 +52,7 @@ extension W3C.XML.Parse.Name {
                         input.seek(to: saved)
                         break
                     }
-                    length += UTF8.width(scalar)
+                    length += scalar.utf8.count
                 } catch {
                     input.seek(to: saved)
                     break
@@ -63,14 +63,7 @@ extension W3C.XML.Parse.Name {
         }
 
         input.seek(to: start)
-        let qualified = String(unsafeUninitializedCapacity: length) { buffer in
-            for index in 0..<length {
-                unsafe buffer.initializeElement(at: index, to: input.next()?.bitPattern ?? 0)
-            }
-            return length
-        }
-
-        return W3C.XML.Name(qualified)
+        return W3C.XML.Name(input.xmlString(ofNext: length))
     }
 
     @inlinable
@@ -81,7 +74,7 @@ extension W3C.XML.Parse.Name {
             throw .unexpectedEndOfInput(expected: "character")
         }
 
-        let byteCount: Int
+        var remaining: Int
         let value: UInt32
 
         if first.bitPattern < 0x80 {
@@ -90,34 +83,35 @@ extension W3C.XML.Parse.Name {
             return Unicode.Scalar(first.bitPattern)
         } else if first.bitPattern & 0xE0 == 0xC0 {
 
-            byteCount = 2
+            remaining = 1
             value = UInt32(first.bitPattern & 0x1F)
         } else if first.bitPattern & 0xF0 == 0xE0 {
 
-            byteCount = 3
+            remaining = 2
             value = UInt32(first.bitPattern & 0x0F)
         } else if first.bitPattern & 0xF8 == 0xF0 {
 
-            byteCount = 4
+            remaining = 3
             value = UInt32(first.bitPattern & 0x07)
         } else {
             throw .invalidName
         }
 
+        let least: UInt32 = remaining == 1 ? 0x80 : remaining == 2 ? 0x800 : 0x10000
         let start = input.checkpoint
         _ = try input.xmlTake(expected: "character")
         var scalarValue = value
 
-        for _ in 1..<byteCount {
+        while remaining > 0 {
             guard let cont = input.xmlPeek(), cont.bitPattern & 0xC0 == 0x80 else {
                 input.seek(to: start)
                 throw .invalidName
             }
             scalarValue = (scalarValue << 6) | UInt32(cont.bitPattern & 0x3F)
             _ = try input.xmlTake(expected: "character")
+            remaining -= 1
         }
 
-        let least: UInt32 = byteCount == 2 ? 0x80 : byteCount == 3 ? 0x800 : 0x10000
         guard scalarValue >= least, let scalar = Unicode.Scalar(scalarValue) else {
             input.seek(to: start)
             throw .invalidName

@@ -28,11 +28,7 @@ extension W3C.XML {
 extension W3C.XML.Declaration {
 
     static func opens(_ markup: W3C.XML.Parse.ByteInput) -> Bool {
-        var index = markup.startIndex
-        for expected in "<?xml".utf8 {
-            guard index < markup.endIndex, markup[index].bitPattern == expected else { return false }
-            index += 1
-        }
-        return index < markup.endIndex && W3C.XML.isWhitespace(markup[index])
+        var rest = markup
+        return rest.xmlMatch("<?xml") && rest.first.map(W3C.XML.isWhitespace) == true
     }
 }

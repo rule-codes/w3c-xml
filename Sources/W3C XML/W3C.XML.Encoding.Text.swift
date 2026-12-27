@@ -162,7 +162,7 @@ extension W3C.XML.Encoding {
         }
 
         if self == .utf8 {
-            _ = source.xmlSkipByteOrderMark()
+            source.xmlSkipByteOrderMark()
         }
         let start =
             source.firstIndex { byte in

@@ -149,14 +149,14 @@ extension W3C.XML.Reader.Source {
         head = index
     }
 
-    mutating func expand(to end: Int, with output: [UInt8], inclusions: [W3C.XML.Entity.Inclusion]) {
+    mutating func expand(to end: Int, with output: [Byte], inclusions: [W3C.XML.Entity.Inclusion]) {
         expanded = Expanded(
             end: head + output.count,
             start: head,
             written: Swift::Array(text[head..<end]),
             inclusions: inclusions
         )
-        text.replaceSubrange(head..<end, with: output.map { Byte(bitPattern: $0) })
+        text.replaceSubrange(head..<end, with: output)
         if output.isEmpty {
             consume(to: head)
         }

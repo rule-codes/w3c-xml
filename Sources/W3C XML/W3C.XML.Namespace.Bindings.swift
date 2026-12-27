@@ -49,7 +49,7 @@ extension W3C.XML.Namespace.Bindings {
 
     mutating func leave() {
         while declared.last?.level == level {
-            declared.removeLast()
+            _ = declared.popLast()
         }
         level -= 1
     }

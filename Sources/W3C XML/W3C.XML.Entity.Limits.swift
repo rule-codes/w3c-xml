@@ -15,3 +15,14 @@ extension W3C.XML.Entity {
         }
     }
 }
+
+extension W3C.XML.Entity.Limits {
+
+    func count(_ bytes: Int, into total: inout Int) throws(W3C.XML.Parse.Error.Reason) {
+        let sum = total.addingReportingOverflow(bytes)
+        guard !sum.overflow, sum.partialValue <= expandedBytes else {
+            throw .entityExpansionExceeded(limit: expandedBytes)
+        }
+        total = sum.partialValue
+    }
+}

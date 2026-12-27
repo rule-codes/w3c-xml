@@ -1,3 +1,4 @@
+import ASCII
 import Byte
 import Cursor
 import Parser
@@ -31,120 +32,82 @@ extension W3C.XML.Entity {
 
 extension W3C.XML.Entity.Expansion {
 
-    mutating func markup(_ source: [UInt8]) throws(W3C.XML.Parse.Error.Reason) -> [UInt8] {
-        var output: [UInt8] = []
+    mutating func markup(_ source: ArraySlice<Byte>) throws(W3C.XML.Parse.Error.Reason) -> [Byte] {
+        var output: [Byte] = []
         output.reserveCapacity(source.count)
         try markup(source, into: &output, open: [])
         return output
     }
 
-    mutating func markup(
-        _ source: [UInt8],
-        into output: inout [UInt8],
+    private mutating func markup(
+        _ source: ArraySlice<Byte>,
+        into output: inout [Byte],
         open: [String]
     ) throws(W3C.XML.Parse.Error.Reason) {
-        var index = 0
+        var input = source
 
-        while index < source.count {
-            let byte = source[index]
-
-            if byte == UInt8(ascii: "<") {
-                if let end = Self.end(of: "<!--", "-->", in: source, at: index)
-                    ?? Self.end(of: "<![CDATA[", "]]>", in: source, at: index)
-                    ?? Self.end(of: "<?", "?>", in: source, at: index)
-                {
-                    output.append(contentsOf: source[index..<end])
-                    index = end
+        while let byte = input.first {
+            if byte == ASCII.Code.lessThanSign.byte {
+                if let section = Self.section(of: input) {
+                    output.append(contentsOf: section)
+                    input = input.dropFirst(section.count)
                 } else {
-                    index = try tag(source, from: index, into: &output, open: open)
+                    try tag(&input, into: &output, open: open)
                 }
-            } else if byte == UInt8(ascii: "&"), let reference = Self.reference(in: source, at: index),
-                declarations.replacements[reference.name] != nil || declarations.external.contains(reference.name)
-            {
-                try include(reference.name, at: index..<reference.end, inAttribute: false, into: &output, open: open)
-                index = reference.end
-            } else {
+            } else if try !include(&input, inAttribute: false, into: &output, open: open) {
                 output.append(byte)
-                index += 1
+                input = input.dropFirst()
             }
         }
     }
 
-    mutating func tag(
-        _ source: [UInt8],
-        from start: Int,
-        into output: inout [UInt8],
+    private mutating func tag(
+        _ input: inout ArraySlice<Byte>,
+        into output: inout [Byte],
         open: [String]
-    ) throws(W3C.XML.Parse.Error.Reason) -> Int {
-        output.append(source[start])
-        var index = start + 1
-
-        while index < source.count, source[index] != UInt8(ascii: ">") {
-            let byte = source[index]
+    ) throws(W3C.XML.Parse.Error.Reason) {
+        var quote: Byte?
+        while let byte = input.first {
+            if quote != nil, try include(&input, inAttribute: true, into: &output, open: open) { continue }
             output.append(byte)
-            index += 1
-            guard byte == UInt8(ascii: "\"") || byte == UInt8(ascii: "'") else { continue }
-
-            while index < source.count, source[index] != byte {
-                if source[index] == UInt8(ascii: "&"), let reference = Self.reference(in: source, at: index),
-                    declarations.replacements[reference.name] != nil
-                        || declarations.external.contains(reference.name)
-                {
-                    try include(reference.name, at: index..<reference.end, inAttribute: true, into: &output, open: open)
-                    index = reference.end
-                } else {
-                    output.append(source[index])
-                    index += 1
-                }
-            }
-            if index < source.count {
-                output.append(byte)
-                index += 1
+            input = input.dropFirst()
+            if byte == quote {
+                quote = nil
+            } else if quote == nil {
+                if byte == ASCII.Code.greaterThanSign.byte { return }
+                if W3C.XML.Entity.Declarations.isQuote(byte) { quote = byte }
             }
         }
-
-        if index < source.count {
-            output.append(source[index])
-            index += 1
-        }
-        return index
     }
 
     mutating func attributeText(
-        _ source: [UInt8],
-        into output: inout [UInt8],
+        _ source: ArraySlice<Byte>,
+        into output: inout [Byte],
         open: [String]
     ) throws(W3C.XML.Parse.Error.Reason) {
-        var index = 0
+        var input = source
 
-        while index < source.count {
-            let byte = source[index]
-            if byte == UInt8(ascii: "&"), let reference = Self.reference(in: source, at: index),
-                declarations.replacements[reference.name] != nil || declarations.external.contains(reference.name)
-            {
-                try include(reference.name, at: index..<reference.end, inAttribute: true, into: &output, open: open)
-                index = reference.end
-            } else if byte == UInt8(ascii: "\"") {
-                output.append(contentsOf: "&#34;".utf8)
-                index += 1
-            } else if byte == UInt8(ascii: "'") {
-                output.append(contentsOf: "&#39;".utf8)
-                index += 1
+        while let byte = input.first {
+            if try include(&input, inAttribute: true, into: &output, open: open) { continue }
+            if byte == ASCII.Code.quotationMark.byte {
+                output.append(contentsOf: [Byte](utf8: "&#34;"))
+            } else if byte == ASCII.Code.apostrophe.byte {
+                output.append(contentsOf: [Byte](utf8: "&#39;"))
             } else {
                 output.append(byte)
-                index += 1
             }
+            input = input.dropFirst()
         }
     }
 
-    mutating func include(
-        _ name: String,
-        at written: Range<Int>,
+    private mutating func include(
+        _ input: inout ArraySlice<Byte>,
         inAttribute: Bool,
-        into output: inout [UInt8],
+        into output: inout [Byte],
         open: [String]
-    ) throws(W3C.XML.Parse.Error.Reason) {
-        if open.isEmpty { reference = written.lowerBound }
+    ) throws(W3C.XML.Parse.Error.Reason) -> Bool {
+        guard let (name, written) = Self.reference(in: input), declarations.declares(name) else { return false }
+        if open.isEmpty { reference = written.startIndex }
 
         guard let text = declarations.replacements[name] else {
             throw .externalEntity(name)
@@ -156,42 +119,42 @@ extension W3C.XML.Entity.Expansion {
             throw .entityDepthExceeded(limit: limits.depth)
         }
 
-        var replacement: [UInt8] = []
+        var replacement: [Byte] = []
         if inAttribute {
-            try attributeText(text, into: &replacement, open: open + [name])
+            try attributeText(text[...], into: &replacement, open: open + [name])
         } else {
-            try markup(text, into: &replacement, open: open + [name])
+            try markup(text[...], into: &replacement, open: open + [name])
         }
 
-        expandedBytes += replacement.count
-        guard expandedBytes <= limits.expandedBytes else {
-            throw .entityExpansionExceeded(limit: limits.expandedBytes)
-        }
+        try limits.count(replacement.count, into: &expandedBytes)
 
         if !inAttribute {
             try validate(name, replacement)
         }
-        let start = output.count
         output.append(contentsOf: replacement)
         if open.isEmpty {
-            inclusions.append(W3C.XML.Entity.Inclusion(reference: written, expanded: start..<output.count))
+            inclusions.append(
+                W3C.XML.Entity.Inclusion(
+                    reference: written.indices,
+                    expanded: output.indices.suffix(replacement.count)
+                )
+            )
         }
+        input = input.dropFirst(written.count)
+        return true
     }
 
-    mutating func validate(_ name: String, _ replacement: [UInt8]) throws(W3C.XML.Parse.Error.Reason) {
+    private mutating func validate(_ name: String, _ replacement: [Byte]) throws(W3C.XML.Parse.Error.Reason) {
         guard !validated.contains(name) else { return }
 
-        var wrapped = [Byte](utf8: "<x>")
-        wrapped.append(contentsOf: replacement.map(Byte.init(bitPattern:)))
-        wrapped.append(contentsOf: [Byte](utf8: "</x>"))
-        var input = ArraySlice(wrapped)
+        var input = ArraySlice([Byte](utf8: "<x>") + replacement + [Byte](utf8: "</x>"))
 
         do throws(W3C.XML.Parse.Fault) {
             _ = try W3C.XML.Parse.element(&input, depth: depth, declarations: declarations, limits: limits)
         } catch {
             throw error.reason
         }
-        guard input.xmlPeek() == nil else {
+        guard input.isEmpty else {
             throw .expected("well-formed replacement text for entity \(name)")
         }
 
@@ -201,40 +164,33 @@ extension W3C.XML.Entity.Expansion {
 
 extension W3C.XML.Entity.Expansion {
 
-    static func end(of opener: String, _ terminator: String, in source: [UInt8], at index: Int) -> Int? {
-        let open = Swift::Array(opener.utf8)
-        guard index + open.count <= source.count,
-            source[index..<(index + open.count)].elementsEqual(open)
-        else {
-            return nil
-        }
-        let close = Swift::Array(terminator.utf8)
-        var cursor = index + open.count
-        while cursor + close.count <= source.count {
-            if source[cursor..<(cursor + close.count)].elementsEqual(close) {
-                return cursor + close.count
+    private static func section(of input: ArraySlice<Byte>) -> ArraySlice<Byte>? {
+        var rest = input
+        let terminator =
+            if rest.xmlMatch("<!--") {
+                "-->"
+            } else if rest.xmlMatch("<![CDATA[") {
+                "]]>"
+            } else if rest.xmlMatch("<?") {
+                "?>"
+            } else {
+                ""
             }
-            cursor += 1
+        guard !terminator.isEmpty else { return nil }
+        while !rest.isEmpty, !rest.xmlMatch(terminator) {
+            rest = rest.dropFirst()
         }
-        return source.count
+        return input.dropLast(rest.count)
     }
 
-    static func reference(in source: [UInt8], at index: Int) -> (name: String, end: Int)? {
-        var cursor = index + 1
-        guard cursor < source.count, source[cursor] != UInt8(ascii: "#") else { return nil }
-        while cursor < source.count {
-            let byte = source[cursor]
-            if byte == UInt8(ascii: ";") {
-                guard cursor > index + 1 else { return nil }
-                return (String(decoding: source[(index + 1)..<cursor], as: UTF8.self), cursor + 1)
-            }
-            if W3C.XML.Entity.Declarations.isSpace(byte) || byte == UInt8(ascii: "<") || byte == UInt8(ascii: "&")
-                || byte == UInt8(ascii: "\"") || byte == UInt8(ascii: "'") || byte == UInt8(ascii: ">")
-            {
-                return nil
-            }
-            cursor += 1
+    private static func reference(in input: ArraySlice<Byte>) -> (name: String, written: ArraySlice<Byte>)? {
+        guard input.first == ASCII.Code.ampersand.byte else { return nil }
+        let rest = input.dropFirst()
+        let name = rest.prefix { !W3C.XML.isWhitespace($0) && !"<>&\"';".utf8.contains($0.bitPattern) }
+        let end = rest.dropFirst(name.count)
+        guard let first = name.first, first != ASCII.Code.numberSign.byte, end.first == ASCII.Code.semicolon.byte else {
+            return nil
         }
-        return nil
+        return (String(decoding: name, as: UTF8.self), input.dropLast(end.dropFirst().count))
     }
 }

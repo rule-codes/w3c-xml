@@ -17,7 +17,7 @@ extension W3C.XML.Parse.Doctype {
         while true {
             bytes.append(try input.xmlTake(expected: expected))
             guard bytes.count - start >= terminator.count else { continue }
-            if bytes[(bytes.count - terminator.count)...].elementsEqual(terminator) { return }
+            if bytes.suffix(terminator.count).elementsEqual(terminator) { return }
         }
     }
 }
@@ -39,7 +39,7 @@ extension W3C.XML.Parse.Doctype {
 
     @inlinable
     public func parse(_ input: inout Input) throws(Failure) -> Output {
-        var subset: (start: Input.Checkpoint, end: Input.Checkpoint)?
+        var subset: (start: Input, rest: Input)?
         let doctype = try parse(&input, subset: &subset)
         if let internalSubset = doctype.internalSubset {
             try check(internalSubset: internalSubset)
@@ -53,7 +53,7 @@ extension W3C.XML.Parse.Doctype {
         declarations.isProcessing = false
         do throws(W3C.XML.Parse.Fault) {
             try declarations.read(
-                ArraySlice(internalSubset.utf8),
+                ArraySlice([Byte](utf8: internalSubset)),
                 isStandalone: false,
                 limits: W3C.XML.Entity.Limits(),
                 depth: 0
@@ -66,7 +66,7 @@ extension W3C.XML.Parse.Doctype {
     @inlinable
     package func parse(
         _ input: inout Input,
-        subset: inout (start: Input.Checkpoint, end: Input.Checkpoint)?
+        subset: inout (start: Input, rest: Input)?
     ) throws(Failure) -> Output {
 
         try W3C.XML.Parse.expectLiteral(&input, "<!DOCTYPE")
@@ -81,12 +81,12 @@ extension W3C.XML.Parse.Doctype {
 
         W3C.XML.Parse.Whitespace<Input>().parse(&input)
 
-        if matchLiteral(&input, "PUBLIC") {
+        if input.xmlMatch("PUBLIC") {
             try W3C.XML.Parse.RequiredWhitespace<Input>().parse(&input)
             publicID = try parseQuotedValue(&input, allowing: W3C.XML.isPublicIdentifierChar)
             try W3C.XML.Parse.RequiredWhitespace<Input>().parse(&input)
             systemID = try parseQuotedValue(&input)
-        } else if matchLiteral(&input, "SYSTEM") {
+        } else if input.xmlMatch("SYSTEM") {
             try W3C.XML.Parse.RequiredWhitespace<Input>().parse(&input)
             systemID = try parseQuotedValue(&input)
         }
@@ -95,7 +95,7 @@ extension W3C.XML.Parse.Doctype {
 
         if input.xmlPeek() == ASCII.Code.leftBracket.byte {
             _ = input.next()
-            let start = input.checkpoint
+            let start = input
             var bytes: [Byte] = []
 
             while true {
@@ -103,17 +103,17 @@ extension W3C.XML.Parse.Doctype {
                     throw .unexpectedEndOfInput(expected: "]")
                 }
                 if byte == ASCII.Code.rightBracket.byte {
-                    subset = (start, input.checkpoint)
+                    subset = (start, input)
                     _ = input.next()
                     break
                 }
                 if byte == ASCII.Code.quotationMark.byte || byte == ASCII.Code.apostrophe.byte {
                     bytes.append(try input.xmlTake(expected: "character"))
                     try copyBytes(&input, through: [byte], into: &bytes)
-                } else if matchLiteral(&input, "<!--") {
+                } else if input.xmlMatch("<!--") {
                     bytes.append(contentsOf: [Byte](utf8: "<!--"))
                     try copyBytes(&input, through: [Byte](utf8: "-->"), into: &bytes)
-                } else if matchLiteral(&input, "<?") {
+                } else if input.xmlMatch("<?") {
                     bytes.append(contentsOf: [Byte](utf8: "<?"))
                     try copyBytes(&input, through: [Byte](utf8: "?>"), into: &bytes)
                 } else {
@@ -162,20 +162,5 @@ extension W3C.XML.Parse.Doctype {
         _ = input.next()
 
         return String(decoding: bytes, as: UTF8.self)
-    }
-
-    @inlinable
-    package func matchLiteral(_ input: inout Input, _ string: StaticString) -> Bool {
-        let bytes = string.withUTF8Buffer { unsafe Swift::Array($0) }
-
-        let saved = input.checkpoint
-        for expected in bytes {
-            guard let actual = input.xmlPeek(), actual.underlying == expected else {
-                input.seek(to: saved)
-                return false
-            }
-            _ = input.next()
-        }
-        return true
     }
 }

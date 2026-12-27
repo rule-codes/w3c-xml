@@ -30,4 +30,11 @@ extension `W3C.XML.Namespace.Scope Tests` {
         #expect(root.children[1].detached(from: scope) == root.children[1])
         #expect(root.detached(from: W3C.XML.Namespace.Scope()) == root)
     }
+
+    @Test
+    func `a scope can start from declarations`() {
+        let scope = W3C.XML.Namespace.Scope([W3C.XML.Namespace(prefix: "b", uri: "urn:b")])
+        #expect(scope.namespace(prefix: "b")?.value == "urn:b")
+        #expect(scope.namespace(prefix: nil) == nil)
+    }
 }

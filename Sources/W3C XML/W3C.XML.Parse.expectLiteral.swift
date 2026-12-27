@@ -7,17 +7,15 @@ extension W3C.XML.Parse {
     @inlinable
     package static func expectLiteral<Input: Cursor.`Protocol`>(
         _ input: inout Input,
-        _ string: StaticString
+        _ literal: String
     ) throws(W3C.XML.Parse.Error.Reason)
     where Input.Element == Byte, Input.Failure == Never {
-        precondition(string.hasPointerRepresentation)
-
-        for offset in 0..<string.utf8CodeUnitCount {
+        for expected in literal.utf8 {
             guard let actual = input.xmlPeek() else {
-                throw .unexpectedEndOfInput(expected: "\(string)")
+                throw .unexpectedEndOfInput(expected: literal)
             }
-            guard unsafe actual.underlying == string.utf8Start[offset] else {
-                throw .expected("\(string)")
+            guard actual.bitPattern == expected else {
+                throw .expected(literal)
             }
             _ = input.next()
         }

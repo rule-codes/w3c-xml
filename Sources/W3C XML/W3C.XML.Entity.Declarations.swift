@@ -1,11 +1,14 @@
+import ASCII
+import Byte
 import Cursor
+import Parser
 import W3C
 
 extension W3C.XML.Entity {
 
     struct Declarations: Sendable {
 
-        var replacements: [String: [UInt8]] = [:]
+        var replacements: [String: [Byte]] = [:]
 
         var external: Swift::Set<String> = []
 
@@ -21,39 +24,48 @@ extension W3C.XML.Entity {
 
 extension W3C.XML.Entity.Declarations {
 
+    var isEmpty: Bool { replacements.isEmpty && external.isEmpty }
+
+    func declares(_ name: String) -> Bool {
+        replacements[name] != nil || external.contains(name)
+    }
+}
+
+extension W3C.XML.Entity.Declarations {
+
     mutating func read(
-        _ bytes: ArraySlice<UInt8>,
+        _ subset: ArraySlice<Byte>,
         isStandalone: Bool,
         limits: W3C.XML.Entity.Limits,
         depth: Int
     ) throws(W3C.XML.Parse.Fault) {
-        var index = bytes.startIndex
+        var input = subset
 
-        while index < bytes.endIndex {
-            let byte = bytes[index]
-            if Self.isSpace(byte) {
-                index += 1
-            } else if Self.starts(bytes, at: index, with: "<!--") {
-                index = try Self.comment(bytes, from: index)
-            } else if Self.starts(bytes, at: index, with: "<?") {
-                index = try Self.instruction(bytes, from: index, namespaces: namespaces)
-            } else if byte == UInt8(ascii: "%") {
-                let (_, end) = try Self.name(bytes, from: index + 1)
-                guard end < bytes.endIndex, bytes[end] == UInt8(ascii: ";") else {
-                    throw W3C.XML.Parse.Fault(reason: .expected(";"), offset: end)
+        while let byte = input.first {
+            if W3C.XML.isWhitespace(byte) {
+                Self.skipSpace(&input)
+            } else if input.starts(with: [Byte](utf8: "<!--")) {
+                _ = try W3C.XML.Parse.Comment<ArraySlice<Byte>>().parse(locating: &input)
+            } else if input.starts(with: [Byte](utf8: "<?")) {
+                _ = try W3C.XML.Parse.ProcessingInstruction<ArraySlice<Byte>>(namespaces: namespaces).parse(locating: &input)
+            } else if byte == ASCII.Code.percentSign.byte {
+                input = input.dropFirst()
+                _ = try Self.name(&input)
+                guard input.first == ASCII.Code.semicolon.byte else {
+                    throw W3C.XML.Parse.Fault(reason: .expected(";"), offset: input.startIndex)
                 }
+                input = input.dropFirst()
                 if !isStandalone { isProcessing = false }
-                index = end + 1
-            } else if Self.starts(bytes, at: index, with: "<!ENTITY") {
-                index = try declareEntity(bytes, from: index + 8)
-            } else if Self.starts(bytes, at: index, with: "<!ATTLIST") {
-                index = try declareAttributes(bytes, from: index + 9, limits: limits, depth: depth)
-            } else if Self.starts(bytes, at: index, with: "<!ELEMENT") {
-                index = try Self.elementDeclaration(bytes, from: index + 9)
-            } else if Self.starts(bytes, at: index, with: "<!NOTATION") {
-                index = try Self.notationDeclaration(bytes, from: index + 10, namespaces: namespaces)
+            } else if input.xmlMatch("<!ENTITY") {
+                try declareEntity(&input)
+            } else if input.xmlMatch("<!ATTLIST") {
+                try declareAttributes(&input, limits: limits, depth: depth)
+            } else if input.xmlMatch("<!ELEMENT") {
+                try Self.elementDeclaration(&input)
+            } else if input.xmlMatch("<!NOTATION") {
+                try notationDeclaration(&input)
             } else {
-                throw W3C.XML.Parse.Fault(reason: .expected("markup declaration in the internal subset"), offset: index)
+                throw W3C.XML.Parse.Fault(reason: .expected("markup declaration in the internal subset"), offset: input.startIndex)
             }
         }
     }
@@ -61,58 +73,59 @@ extension W3C.XML.Entity.Declarations {
 
 extension W3C.XML.Entity.Declarations {
 
-    mutating func declareEntity(_ bytes: ArraySlice<UInt8>, from start: Int) throws(W3C.XML.Parse.Fault) -> Int {
-        var index = try Self.requiredSpace(bytes, from: start)
+    private mutating func declareEntity(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Fault) {
+        try Self.requireSpace(&input)
 
         var isParameter = false
-        if index < bytes.endIndex, bytes[index] == UInt8(ascii: "%") {
+        if input.first == ASCII.Code.percentSign.byte {
             isParameter = true
-            index = try Self.requiredSpace(bytes, from: index + 1)
+            input = input.dropFirst()
+            try Self.requireSpace(&input)
         }
 
-        let (name, afterName) = try Self.name(bytes, from: index)
-        try checkUncolonized(name, at: index)
-        index = try Self.requiredSpace(bytes, from: afterName)
+        let name = try uncolonizedName(&input)
+        try Self.requireSpace(&input)
 
-        var replacement: [UInt8]? = nil
-        if index < bytes.endIndex, bytes[index] == UInt8(ascii: "\"") || bytes[index] == UInt8(ascii: "'") {
-            let (literal, afterLiteral) = try Self.literal(bytes, from: index)
-            index = afterLiteral
-            let text = try Self.replacementText(literal)
+        var replacement: [Byte]? = nil
+        if Self.isQuote(input.first) {
+            let text = try Self.replacementText(Self.literal(&input))
             if !isParameter {
                 replacement = text
             }
-        } else if let end = try Self.externalID(bytes, from: index) {
-            index = end
-        } else {
-            throw W3C.XML.Parse.Fault(reason: .expected("entity value or external ID"), offset: index)
+        } else if try !Self.externalID(&input) {
+            throw W3C.XML.Parse.Fault(reason: .expected("entity value or external ID"), offset: input.startIndex)
         }
 
         if replacement == nil, !isParameter {
-            let afterSpace = Self.skipSpace(bytes, from: index)
-            if afterSpace > index, Self.starts(bytes, at: afterSpace, with: "NDATA") {
-                index = try Self.requiredSpace(bytes, from: afterSpace + 5)
-                let (notation, end) = try Self.name(bytes, from: index)
-                try checkUncolonized(notation, at: index)
-                index = end
+            var rest = input
+            Self.skipSpace(&rest)
+            if rest.startIndex > input.startIndex, rest.xmlMatch("NDATA") {
+                try Self.requireSpace(&rest)
+                _ = try uncolonizedName(&rest)
+                input = rest
             }
         }
 
-        index = Self.skipSpace(bytes, from: index)
-        guard index < bytes.endIndex, bytes[index] == UInt8(ascii: ">") else {
-            throw W3C.XML.Parse.Fault(reason: .expected("> after entity declaration"), offset: index)
+        Self.skipSpace(&input)
+        guard input.first == ASCII.Code.greaterThanSign.byte else {
+            throw W3C.XML.Parse.Fault(reason: .expected("> after entity declaration"), offset: input.startIndex)
         }
+        input = input.dropFirst()
 
-        let isDeclared = replacements[name] != nil || external.contains(name)
-        if isProcessing, !isParameter, !isDeclared, W3C.XML.Entity.predefined(name) == nil {
+        if isProcessing, !isParameter, !declares(name), W3C.XML.Entity.predefined(name) == nil {
             if let replacement {
                 replacements[name] = replacement
             } else {
                 external.insert(name)
             }
         }
+    }
 
-        return index + 1
+    func uncolonizedName(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Fault) -> String {
+        let start = input.startIndex
+        let name = try Self.name(&input)
+        try checkUncolonized(name, at: start)
+        return name
     }
 
     func checkUncolonized(_ name: String, at offset: Int) throws(W3C.XML.Parse.Fault) {
@@ -120,49 +133,28 @@ extension W3C.XML.Entity.Declarations {
         throw W3C.XML.Parse.Fault(reason: .namespaceConstraint(.noColon, name: name), offset: offset)
     }
 
-    static func reference(
-        _ literal: ArraySlice<UInt8>,
-        from start: Int
-    ) throws(W3C.XML.Parse.Fault) -> (scalar: Unicode.Scalar?, end: Int) {
-        guard let semicolon = literal[start...].firstIndex(of: UInt8(ascii: ";")) else {
-            throw W3C.XML.Parse.Fault(reason: .expected(";"), offset: start)
-        }
-        let body = literal[(start + 1)..<semicolon]
-        if body.first == UInt8(ascii: "#") {
-            let reference = String(decoding: body.dropFirst(), as: UTF8.self)
-            guard let scalar = W3C.XML.Entity.numeric(reference) else {
-                throw W3C.XML.Parse.Fault(reason: .invalidCharacterReference("&#\(reference);"), offset: start)
-            }
-            return (scalar, semicolon + 1)
-        }
-        let end = try name(body, from: body.startIndex).end
-        guard end == body.endIndex else {
-            throw W3C.XML.Parse.Fault(reason: .invalidName, offset: end)
-        }
-        return (nil, semicolon + 1)
-    }
+    private static func replacementText(_ literal: ArraySlice<Byte>) throws(W3C.XML.Parse.Fault) -> [Byte] {
+        var result: [Byte] = []
+        var input = literal
 
-    static func replacementText(_ literal: ArraySlice<UInt8>) throws(W3C.XML.Parse.Fault) -> [UInt8] {
-        var result: [UInt8] = []
-        var index = literal.startIndex
-
-        while index < literal.endIndex {
-            let byte = literal[index]
-            if byte == UInt8(ascii: "%") {
-                throw W3C.XML.Parse.Fault(reason: .expected("no parameter-entity reference inside an internal-subset declaration"), offset: index)
+        while let byte = input.first {
+            if byte == ASCII.Code.percentSign.byte {
+                throw W3C.XML.Parse.Fault(
+                    reason: .expected("no parameter-entity reference inside an internal-subset declaration"),
+                    offset: input.startIndex
+                )
             }
-            guard byte == UInt8(ascii: "&") else {
+            guard byte == ASCII.Code.ampersand.byte else {
                 result.append(byte)
-                index += 1
+                input = input.dropFirst()
                 continue
             }
-            let (scalar, end) = try reference(literal, from: index)
-            if let scalar {
-                result.append(contentsOf: String(scalar).utf8)
+            let written = input
+            if let scalar = try reference(&input) {
+                result.append(contentsOf: [Byte](utf8: String(scalar)))
             } else {
-                result.append(contentsOf: literal[index..<end])
+                result.append(contentsOf: written.dropLast(input.count))
             }
-            index = end
         }
 
         return result
@@ -171,82 +163,72 @@ extension W3C.XML.Entity.Declarations {
 
 extension W3C.XML.Entity.Declarations {
 
-    static func isSpace(_ byte: UInt8) -> Bool {
-        byte == 0x20 || byte == 0x09 || byte == 0x0A || byte == 0x0D
+    static func isQuote(_ byte: Byte?) -> Bool {
+        byte == ASCII.Code.quotationMark.byte || byte == ASCII.Code.apostrophe.byte
     }
 
-    static func starts(_ bytes: ArraySlice<UInt8>, at index: Int, with literal: String) -> Bool {
-        let prefix = Swift::Array(literal.utf8)
-        guard index + prefix.count <= bytes.endIndex else { return false }
-        return bytes[index..<(index + prefix.count)].elementsEqual(prefix)
+    static func skipSpace(_ input: inout ArraySlice<Byte>) {
+        W3C.XML.Parse.Whitespace<ArraySlice<Byte>>().parse(&input)
     }
 
-    static func end(of terminator: String, in bytes: ArraySlice<UInt8>, from start: Int) throws(W3C.XML.Parse.Fault) -> Int {
-        let pattern = Swift::Array(terminator.utf8)
-        var index = start
-        while index + pattern.count <= bytes.endIndex {
-            if bytes[index..<(index + pattern.count)].elementsEqual(pattern) {
-                return index + pattern.count
+    static func requireSpace(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Fault) {
+        try W3C.XML.Parse.RequiredWhitespace<ArraySlice<Byte>>().parse(locating: &input)
+    }
+
+    static func reference(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Fault) -> Unicode.Scalar? {
+        let start = input.startIndex
+        let rest = input.dropFirst()
+        var body = rest.prefix { $0 != ASCII.Code.semicolon.byte }
+        let end = rest.dropFirst(body.count)
+        guard !end.isEmpty else {
+            throw W3C.XML.Parse.Fault(reason: .expected(";"), offset: start)
+        }
+        input = end.dropFirst()
+        guard body.first != ASCII.Code.numberSign.byte else {
+            let reference = String(decoding: body.dropFirst(), as: UTF8.self)
+            guard let scalar = W3C.XML.Entity.numeric(reference) else {
+                throw W3C.XML.Parse.Fault(reason: .invalidCharacterReference("&#\(reference);"), offset: start)
             }
-            index += 1
+            return scalar
         }
-        throw W3C.XML.Parse.Fault(reason: .unexpectedEndOfInput(expected: terminator), offset: bytes.endIndex)
+        _ = try name(&body)
+        guard body.isEmpty else {
+            throw W3C.XML.Parse.Fault(reason: .invalidName, offset: body.startIndex)
+        }
+        return nil
     }
 
-    static func skipSpace(_ bytes: ArraySlice<UInt8>, from start: Int) -> Int {
-        var index = start
-        while index < bytes.endIndex, isSpace(bytes[index]) {
-            index += 1
+    static func name(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Fault) -> String {
+        guard !endsName(input.first) else {
+            throw W3C.XML.Parse.Fault(reason: .invalidName, offset: input.startIndex)
         }
-        return index
+        let name = try W3C.XML.Parse.Name<ArraySlice<Byte>>().parse(locating: &input)
+        guard endsName(input.first) else {
+            throw W3C.XML.Parse.Fault(reason: .invalidName, offset: input.startIndex)
+        }
+        return name.qualified
     }
 
-    static func requiredSpace(_ bytes: ArraySlice<UInt8>, from start: Int) throws(W3C.XML.Parse.Fault) -> Int {
-        let index = skipSpace(bytes, from: start)
-        guard index > start else { throw W3C.XML.Parse.Fault(reason: .expected("whitespace"), offset: start) }
-        return index
+    private static func endsName(_ byte: Byte?) -> Bool {
+        guard let byte else { return true }
+        return W3C.XML.isWhitespace(byte) || isQuote(byte)
+            || byte == ASCII.Code.greaterThanSign.byte || byte == ASCII.Code.semicolon.byte
     }
 
-    static func name(_ bytes: ArraySlice<UInt8>, from start: Int) throws(W3C.XML.Parse.Fault) -> (name: String, end: Int) {
-        var index = start
-        while index < bytes.endIndex {
-            let byte = bytes[index]
-            if isSpace(byte) || byte == UInt8(ascii: ">") || byte == UInt8(ascii: "\"")
-                || byte == UInt8(ascii: "'") || byte == UInt8(ascii: ";")
-            {
-                break
-            }
-            index += 1
+    static func literal(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Fault) -> ArraySlice<Byte> {
+        guard let quote = input.first, isQuote(quote) else {
+            throw W3C.XML.Parse.Fault(reason: .expected("\" or '"), offset: input.startIndex)
         }
-        guard index > start else { throw W3C.XML.Parse.Fault(reason: .invalidName, offset: start) }
-        var input = ArraySlice([Byte](bitPatterns: bytes[start..<index]))
-        let name: W3C.XML.Name
-        do throws(W3C.XML.Parse.Fault) {
-            name = try W3C.XML.Parse.Name<ArraySlice<Byte>>().parse(locating: &input)
-        } catch {
-            throw W3C.XML.Parse.Fault(reason: error.reason, offset: start + error.offset)
+        let rest = input.dropFirst()
+        let value = rest.prefix { $0 != quote }
+        let end = rest.dropFirst(value.count)
+        guard !end.isEmpty else {
+            throw W3C.XML.Parse.Fault(
+                reason: .unexpectedEndOfInput(expected: String(UnicodeScalar(quote.bitPattern))),
+                offset: end.startIndex
+            )
         }
-        guard input.isEmpty else {
-            throw W3C.XML.Parse.Fault(reason: .invalidName, offset: start + input.startIndex)
-        }
-        return (name.qualified, index)
+        input = end.dropFirst()
+        return value
     }
-
-    static func literal(
-        _ bytes: ArraySlice<UInt8>,
-        from start: Int
-    ) throws(W3C.XML.Parse.Fault) -> (value: ArraySlice<UInt8>, end: Int) {
-        guard start < bytes.endIndex, bytes[start] == UInt8(ascii: "\"") || bytes[start] == UInt8(ascii: "'") else {
-            throw W3C.XML.Parse.Fault(reason: .expected("\" or '"), offset: start)
-        }
-        let quote = bytes[start]
-        guard let close = bytes[(start + 1)...].firstIndex(of: quote) else {
-            throw W3C.XML.Parse.Fault(reason: .unexpectedEndOfInput(expected: String(UnicodeScalar(quote))), offset: bytes.endIndex)
-        }
-        return (bytes[(start + 1)..<close], close + 1)
-    }
-}
-
-extension W3C.XML.Entity.Declarations {
-    var isEmpty: Bool { replacements.isEmpty && external.isEmpty }
 }
