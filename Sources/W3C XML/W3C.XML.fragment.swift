@@ -8,7 +8,7 @@ extension W3C.XML {
 
     public static func fragment(
         _ string: String,
-        depth: Cardinal = 10000,
+        depth: Cardinal = 256,
         namespaces: Namespace.Processing = .unchecked
     ) throws(Parse.Error) -> Element {
         var source = Parse.Source(ArraySlice([Byte](utf8: String(string))))

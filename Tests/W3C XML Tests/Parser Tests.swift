@@ -627,7 +627,7 @@ extension `Parser Tests` {
                 xml += "</level\(i)>"
             }
 
-            let doc = try W3C.XML.Document(xml)
+            let doc = try W3C.XML.Document(xml, depth: 1000)
             #expect(doc.root.name.local == "level0")
 
             var current: W3C.XML.Element? = doc.root
@@ -649,7 +649,7 @@ extension `Parser Tests` {
                 xml += "</level\(i)>"
             }
 
-            let doc = try W3C.XML.Document(xml)
+            let doc = try W3C.XML.Document(xml, depth: 500)
             #expect(doc.root.attribute("id") == "0")
 
             var current: W3C.XML.Element? = doc.root

@@ -80,7 +80,7 @@ struct `W3C.XML.Element Tests` {
     func `nesting far past the call stack's room is parsed`() throws {
         let depth = 9000
         let xml = String(repeating: "<a>", count: depth) + String(repeating: "</a>", count: depth)
-        var element = try W3C.XML.fragment(xml)
+        var element = try W3C.XML.fragment(xml, depth: 9000)
         var count = 1
         while let child = element.children.first {
             element = child

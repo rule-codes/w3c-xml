@@ -18,7 +18,7 @@ extension W3C.XML.Document {
         public var namespaces: W3C.XML.Namespace.Processing
 
         public init(
-            depth: Cardinal = 10000,
+            depth: Cardinal = 256,
             limits: W3C.XML.Entity.Limits = W3C.XML.Entity.Limits(),
             encoding: W3C.XML.Encoding? = nil,
             namespaces: W3C.XML.Namespace.Processing = .checked
