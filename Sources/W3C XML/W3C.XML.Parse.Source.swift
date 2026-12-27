@@ -55,7 +55,7 @@ extension W3C.XML.Parse.Source {
         let offset = offset(upTo: read)
         return Lexer.Position(
             offset: Text.Position(_unchecked: Ordinal(UInt(offset))),
-            location: Text.Location(of: Text.Position(_unchecked: Ordinal(UInt(read))), scanning: text)
+            location: Text.Location(of: text.startIndex + read, in: text)
         )
     }
 
