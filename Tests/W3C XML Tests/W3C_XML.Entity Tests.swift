@@ -246,5 +246,27 @@ extension `W3C.XML.Entity Tests` {
             }
             #expect(error?.reason == .unknownEntity("n"))
         }
+
+        @Test
+        func `a hexadecimal character reference takes a lower-case x`() {
+            #expect(throws: W3C.XML.Parse.Error.self) {
+                _ = try W3C.XML.Document("<a>&#X58;</a>")
+            }
+        }
+
+        @Test(arguments: ["<a/>&e;", "<a></a>&e;", "<a></a> &e; <!--c-->"])
+        func `no reference is included after the root element`(document: String) {
+            #expect(throws: W3C.XML.Parse.Error.self) {
+                _ = try W3C.XML.Document(#"<!DOCTYPE a [<!ENTITY e "">]>\#(document)"#)
+            }
+        }
+
+        @Test(arguments: ["<a>&&e;97;</a>", "<a>&am&p;;</a>", #"<a t="&&e;97;"/>"#])
+        func `an expansion does not complete a reference that was cut short`(document: String) {
+            let error = #expect(throws: W3C.XML.Parse.Error.self) {
+                _ = try W3C.XML.Document(##"<!DOCTYPE a [<!ENTITY e "#"><!ENTITY p "p">]>\##(document)"##)
+            }
+            #expect(error?.reason == .expected(";"))
+        }
     }
 }

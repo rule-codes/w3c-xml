@@ -45,7 +45,7 @@ extension W3C.XML.Parse.Reference {
     func parseCharRef(_ input: inout Input, from start: Input.Checkpoint) throws(Failure) -> String {
         var isHex = false
 
-        if input.xmlPeek() == ASCII.Code.x.byte || input.xmlPeek() == ASCII.Code.X.byte {
+        if input.xmlPeek() == ASCII.Code.x.byte {
             isHex = true
             _ = input.next()
         }

@@ -45,6 +45,7 @@ extension W3C.XML.Entity.Expansion {
         open: [String]
     ) throws(W3C.XML.Parse.Error.Reason) {
         var input = source
+        var level = 0
 
         while let byte = input.first {
             if byte == ASCII.Code.lessThanSign.byte {
@@ -52,7 +53,18 @@ extension W3C.XML.Entity.Expansion {
                     output.append(contentsOf: section)
                     input = input.dropFirst(section.count)
                 } else {
+                    let closes = input.dropFirst().first == ASCII.Code.solidus.byte
                     try tag(&input, into: &output, open: open)
+                    guard open.isEmpty else { continue }
+                    if closes {
+                        level -= 1
+                    } else if output.dropLast().last != ASCII.Code.solidus.byte {
+                        level += 1
+                    }
+                    if level == 0 {
+                        output.append(contentsOf: input)
+                        return
+                    }
                 }
             } else if try !include(&input, inAttribute: false, into: &output, open: open) {
                 output.append(byte)
@@ -106,6 +118,10 @@ extension W3C.XML.Entity.Expansion {
         into output: inout [Byte],
         open: [String]
     ) throws(W3C.XML.Parse.Error.Reason) -> Bool {
+        if Self.isCutShort(input) {
+            if open.isEmpty { reference = input.startIndex }
+            throw .expected(";")
+        }
         guard let (name, written) = Self.reference(in: input), declarations.declares(name) else { return false }
         if open.isEmpty { reference = written.startIndex }
 
@@ -181,6 +197,13 @@ extension W3C.XML.Entity.Expansion {
             rest = rest.dropFirst()
         }
         return input.dropLast(rest.count)
+    }
+
+    private static func isCutShort(_ input: ArraySlice<Byte>) -> Bool {
+        guard input.first == ASCII.Code.ampersand.byte else { return false }
+        let rest = input.dropFirst()
+        let body = rest.prefix { !W3C.XML.isWhitespace($0) && !"<>&\"';".utf8.contains($0.bitPattern) }
+        return rest.dropFirst(body.count).first != ASCII.Code.semicolon.byte
     }
 
     private static func reference(in input: ArraySlice<Byte>) -> (name: String, written: ArraySlice<Byte>)? {
