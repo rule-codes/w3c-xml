@@ -24,6 +24,10 @@ struct `W3C.XML.Reader Tests` {
         "<!DOCTYPE r [<!ENTITY example \"<p>An ampersand (&#38;#38;) may be escaped numerically (&#38;#38;#38;) or with a general entity (&amp;amp;).</p>\">]><r>&example;</r>",
         "<!DOCTYPE r [<!ATTLIST r id NMTOKEN \"d\" c CDATA #IMPLIED><!-- ]> --><?p ]>?>]><r/>",
         "<!DOCTYPE r SYSTEM \"r>.dtd\"><r/>",
+        "<!DOCTYPE r [<!ENTITY e \"x\"><!ENTITY n \"\">]><r>&n;<a b=\"&e;\"/></r>",
+        "<!DOCTYPE r [<!ENTITY e \"x\">]><r>&amp;<a b=\"&lt;\"/>&e;</r>",
+        "<?xml version=\"1.0\" standalone=\"yes\"?><!DOCTYPE r [%p;<!ATTLIST r a CDATA \"d\">]><r/>",
+        "<?xml version=\"1.0\" standalone=\"no\"?><!DOCTYPE r [%p;<!ATTLIST r a CDATA \"d\">]><r/>",
     ]
 
     static let faults: [String] = [
@@ -60,6 +64,20 @@ struct `W3C.XML.Reader Tests` {
         "<r>a\u{1}b</r>",
         "<r>\r\n\r\n<s></t></r>",
         "<?xml version=\"1.0\" encoding=\"EBCDIC\"?><r/>",
+        "<",
+        "<!",
+        "<r><",
+        "<r><!",
+        "\u{1}",
+        "<r/>\u{1}",
+        "<r><\u{1}",
+        "<r><!\u{1}",
+        "<r><a \u{1}/></r>",
+        "<!DOCTYPE r BAD><r/>",
+        "<!DOCTYPE r [<!ENTITY a \"é\r\n\">]><r>\r\nx&a;y&a;&a;\r\nz]]></r>",
+        "<!DOCTYPE r [<!ENTITY a \"é\">]><r>]]>&a;</r>",
+        "<!DOCTYPE r [<!ENTITY a \"é\">]><r><s b=\"&a;\" c='&a;' b=\"1\"/></r>",
+        "<!DOCTYPE r [<!ENTITY a \"<b>é</b>\">]><r>&a;\r\n&a;x</s></r>",
     ]
 
     @Test(arguments: documents)
@@ -94,6 +112,96 @@ struct `W3C.XML.Reader Tests` {
             expected = error
         }
         #expect(expected != nil)
+        for size in Self.sizes(bytes.count) {
+            #expect(Self.read(bytes, size: size).failure == expected, "piece size \(size)")
+        }
+    }
+
+    @Test(arguments: [
+        ("<root>", "<!-- - a -> > -->"),
+        ("<root>", "<![CDATA[]] > ]>]]>"),
+        ("<root>", "<?p ? > a?>"),
+        ("<root>", "text<"),
+        ("<root>", "<a b='>\"' c=\">'\">"),
+        ("", "<!DOCTYPE r>"),
+        ("", "<!DOCTYPE r SYSTEM '>\"['>"),
+        ("", "<!DOCTYPE r [<!ENTITY a ']>'><!ENTITY b \"]>'\">] >"),
+        ("", "<!DOCTYPE r [<!-- ' ]> - -><? --><?p \" ]> ?>]>"),
+        ("", "<!DOCTYPE r []>"),
+    ])
+    func `gives an event as soon as its last byte is there`(before: String, markup: String) throws {
+        var reader = W3C.XML.Reader()
+        reader.append(Self.bytes(before))
+        while try reader.next() != nil {}
+        for byte in Self.bytes(markup).dropLast() {
+            reader.append(CollectionOfOne(byte))
+            #expect(try reader.next() == nil)
+        }
+        reader.append(Self.bytes(markup).suffix(1))
+        #expect(try reader.next() != nil)
+    }
+
+    @Test
+    func `gives the place of what an entity became as the place of its reference`() throws {
+        let bytes = Self.bytes("<!DOCTYPE r [<!ENTITY e \"<b>q</b>é\"><!ENTITY n \"\">]><r>x&e;y&n;<c/>\r\n&n;<d/>&n;</r>")
+        let start = bytes.count - 31
+        for size in Self.sizes(bytes.count) {
+            let events = Self.read(bytes, size: size).events.dropFirst()
+            #expect(
+                events.map(\.position.offset.description)
+                    == [0, 3, 4, 4, 4, 4, 11, 11, 15, 20, 20, 27].map { "\(start + $0)" },
+                "piece size \(size)"
+            )
+        }
+    }
+
+    @Test(arguments: documents + faults.filter { !$0.isEmpty && !$0.contains("encoding=") })
+    func `reads in UTF-16 what it reads in UTF-8`(document: String) {
+        let document = document.replacing(" encoding=\"UTF-8\"", with: "")
+        let expected = Self.read(Self.bytes(document), size: 1)
+        for encoding in [W3C.XML.Encoding.utf16be, .utf16le] {
+            let bytes = `W3C.XML.Encoding Tests`.utf16(document, encoding).map { Byte(bitPattern: $0) }
+            for size in Self.sizes(bytes.count) {
+                let outcome = Self.read(bytes, size: size)
+                #expect(outcome.events.map(\.event) == expected.events.map(\.event), "piece size \(size)")
+                #expect(outcome.events.map(\.position.location) == expected.events.map(\.position.location), "piece size \(size)")
+                #expect(outcome.failure?.reason == expected.failure?.reason, "piece size \(size)")
+                #expect(outcome.failure?.position.location == expected.failure?.position.location, "piece size \(size)")
+            }
+        }
+    }
+
+    @Test
+    func `reads nothing that comes after a bad byte or after the end`() throws {
+        var faulty = W3C.XML.Reader()
+        faulty.append(Self.bytes("<r/>\u{1}"))
+        _ = try faulty.next()
+        faulty.append(Self.bytes("<s/>"))
+        #expect(try faulty.next() == .end(name: "r"))
+        #expect(throws: W3C.XML.Parse.Error(reason: .forbiddenCharacter("\u{1}"), position: Self.position("<r/>"))) {
+            try faulty.next()
+        }
+        var finished = W3C.XML.Reader()
+        finished.append(Self.bytes("<r/>"))
+        finished.finish()
+        finished.append(Self.bytes("<s/>"))
+        #expect(try finished.next() == .start(name: "r", attributes: [], namespaces: []))
+        #expect(try finished.next() == .end(name: "r"))
+        #expect(try finished.next() == nil)
+    }
+
+    @Test
+    func `counts one byte for each character of ISO 8859-1`() {
+        let head = "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><r>"
+        let bytes = Self.bytes(head) + [0xE9, 0xFF].map { Byte(bitPattern: $0) } + Self.bytes("\r\n<s></t></r>")
+        var expected: W3C.XML.Parse.Error?
+        do throws(W3C.XML.Parse.Error) {
+            var input = bytes[...]
+            _ = try W3C.XML.Document.Parser().parse(&input)
+        } catch {
+            expected = error
+        }
+        #expect(expected?.opening?.offset.description == "\(head.utf8.count + 4)")
         for size in Self.sizes(bytes.count) {
             #expect(Self.read(bytes, size: size).failure == expected, "piece size \(size)")
         }
@@ -249,6 +357,7 @@ struct `W3C.XML.Reader Tests` {
         }
         #expect(count == 40_002)
         #expect(reader.position.location.description == "10001:1")
+        #expect(reader.position.offset.description == "\(3 + 10_000 * 19)")
     }
 
     @Test
@@ -279,6 +388,10 @@ extension `W3C.XML.Reader Tests` {
 
     static func bytes(_ text: String) -> [Byte] {
         text.utf8.map { Byte(bitPattern: $0) }
+    }
+
+    static func position(_ before: String) -> Lexer.Position {
+        W3C.XML.Reader.Source(encoding: .utf8).position(after: ArraySlice(bytes(before)))
     }
 
     static func sizes(_ count: Int) -> [Int] {

@@ -1,5 +1,6 @@
 import ASCII
 import Byte
+import Cursor
 import W3C
 
 extension W3C.XML.Reader {
@@ -8,111 +9,103 @@ extension W3C.XML.Reader {
 
         private var scanned = 0
 
-        private var until: [Byte] = []
+        private var quote: Byte?
+
+        private var section: Section?
 
         private var inSubset = false
+
+        init() {}
     }
 }
 
 extension W3C.XML.Reader.Scan {
 
-    mutating func token(_ kind: Kind, in text: [Byte], from head: Int) -> Token? {
+    mutating func token(_ kind: Kind, in rest: ArraySlice<Byte>) -> Token? {
         switch kind {
-        case .text:
-            guard let index = first(ASCII.Code.lessThanSign.byte, in: text, from: head) else { return nil }
-            return Token(end: index, lookahead: index + 1)
+        case .text: text(in: rest)
 
-        case .tag:
-            return tag(in: text, from: head)
+        case .tag: tag(in: rest)
 
-        case .comment:
-            return terminated([Byte](utf8: "-->"), after: 4, in: text, from: head)
+        case .comment: terminated(.comment, after: 4, in: rest)
 
-        case .cdata:
-            return terminated([Byte](utf8: "]]>"), after: 9, in: text, from: head)
+        case .cdata: terminated(.cdata, after: 9, in: rest)
 
-        case .instruction:
-            return terminated([Byte](utf8: "?>"), after: 2, in: text, from: head)
+        case .instruction: terminated(.instruction, after: 2, in: rest)
 
-        case .doctype:
-            return doctype(in: text, from: head)
+        case .doctype: doctype(in: rest)
 
-        case .markup:
-            return Token(end: text.count, lookahead: text.count)
+        case .markup: Token(end: rest.endIndex, lookahead: rest.endIndex)
         }
     }
 
-    private mutating func first(_ byte: Byte, in text: [Byte], from head: Int) -> Int? {
-        var index = head + scanned
-        while index < text.count {
-            if text[index] == byte { return index }
-            index += 1
+    private mutating func text(in rest: ArraySlice<Byte>) -> Token? {
+        var unseen = rest.dropFirst(scanned)
+        var end = unseen.startIndex
+        while let byte = unseen.popFirst() {
+            if byte == ASCII.Code.lessThanSign.byte { return Token(end: end, lookahead: unseen.startIndex) }
+            end = unseen.startIndex
         }
-        scanned = index - head
+        scanned = rest.count
         return nil
     }
 
     private mutating func terminated(
-        _ terminator: [Byte],
+        _ section: Section,
         after opening: Int,
-        in text: [Byte],
-        from head: Int
+        in rest: ArraySlice<Byte>
     ) -> Token? {
-        var index = head + Swift::max(scanned, opening)
-        while index + terminator.count <= text.count {
-            if Self.matches(terminator, in: text, at: index) {
-                return Token(end: index + terminator.count, lookahead: index + terminator.count)
-            }
-            index += 1
+        let terminator = section.terminator
+        let first = terminator.utf8.first
+        var unseen = rest.dropFirst(Swift::max(scanned, opening))
+        while unseen.count >= terminator.utf8.count {
+            if unseen.xmlMatch(terminator) { return Token(end: unseen.startIndex, lookahead: unseen.startIndex) }
+            unseen = unseen.dropFirst().drop { $0.bitPattern != first }
         }
-        scanned = index - head
+        scanned = rest.dropLast(unseen.count).count
         return nil
     }
 
-    private mutating func tag(in text: [Byte], from head: Int) -> Token? {
-        var index = head + Swift::max(scanned, 1)
-        while index < text.count {
-            let byte = text[index]
-            if byte == ASCII.Code.lessThanSign.byte || until.isEmpty && byte == ASCII.Code.greaterThanSign.byte {
-                return Token(end: index + 1, lookahead: index + 1)
+    private mutating func tag(in rest: ArraySlice<Byte>) -> Token? {
+        var unseen = rest.dropFirst(Swift::max(scanned, 1))
+        while let byte = unseen.popFirst() {
+            if byte == ASCII.Code.lessThanSign.byte || quote == nil && byte == ASCII.Code.greaterThanSign.byte {
+                return Token(end: unseen.startIndex, lookahead: unseen.startIndex)
             }
-            if until.first == byte {
-                until = []
-            } else if until.isEmpty, byte == ASCII.Code.quotationMark.byte || byte == ASCII.Code.apostrophe.byte {
-                until = [byte]
+            if byte == quote {
+                quote = nil
+            } else if quote == nil, W3C.XML.Entity.Declarations.isQuote(byte) {
+                quote = byte
             }
-            index += 1
         }
-        scanned = index - head
+        scanned = rest.count
         return nil
     }
 
-    private mutating func doctype(in text: [Byte], from head: Int) -> Token? {
-        var index = head + Swift::max(scanned, 2)
-        while index < text.count {
-            let byte = text[index]
-            if !until.isEmpty {
-                guard index + until.count <= text.count else { break }
-                if Self.matches(until, in: text, at: index) {
-                    index += until.count
-                    until = []
+    private mutating func doctype(in rest: ArraySlice<Byte>) -> Token? {
+        var unseen = rest.dropFirst(Swift::max(scanned, 2))
+        while let byte = unseen.first {
+            if let terminator = section?.terminator {
+                guard unseen.count >= terminator.utf8.count else { break }
+                if unseen.xmlMatch(terminator) {
+                    section = nil
                 } else {
-                    index += 1
+                    unseen = unseen.dropFirst()
                 }
                 continue
             }
-            if byte == ASCII.Code.quotationMark.byte || byte == ASCII.Code.apostrophe.byte {
-                until = [byte]
+            if quote != nil {
+                if byte == quote { quote = nil }
+            } else if W3C.XML.Entity.Declarations.isQuote(byte) {
+                quote = byte
             } else if inSubset, byte == ASCII.Code.lessThanSign.byte {
-                guard index + 4 <= text.count else { break }
-                if Self.matches([Byte](utf8: "<!--"), in: text, at: index) {
-                    until = [Byte](utf8: "-->")
-                    index += 4
+                guard unseen.count >= 4 else { break }
+                if unseen.xmlMatch("<!--") {
+                    section = .comment
                     continue
                 }
-                if Self.matches([Byte](utf8: "<?"), in: text, at: index) {
-                    until = [Byte](utf8: "?>")
-                    index += 2
+                if unseen.xmlMatch("<?") {
+                    section = .instruction
                     continue
                 }
             } else if byte == ASCII.Code.leftBracket.byte {
@@ -120,15 +113,12 @@ extension W3C.XML.Reader.Scan {
             } else if byte == ASCII.Code.rightBracket.byte {
                 inSubset = false
             } else if !inSubset, byte == ASCII.Code.greaterThanSign.byte {
-                return Token(end: index + 1, lookahead: index + 1)
+                unseen = unseen.dropFirst()
+                return Token(end: unseen.startIndex, lookahead: unseen.startIndex)
             }
-            index += 1
+            unseen = unseen.dropFirst()
         }
-        scanned = index - head
+        scanned = rest.dropLast(unseen.count).count
         return nil
-    }
-
-    private static func matches(_ literal: [Byte], in text: [Byte], at index: Int) -> Bool {
-        text[index..<(index + literal.count)].elementsEqual(literal)
     }
 }

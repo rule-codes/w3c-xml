@@ -7,13 +7,12 @@ import W3C
 extension W3C.XML.Reader {
 
     mutating func prologue(_ kind: Scan.Kind, _ token: Scan.Token) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
-        let start = source.head
-        var input = source.text[start..<token.lookahead]
+        var input = source.rest(to: token.lookahead)
 
         switch kind {
         case .instruction:
-            guard W3C.XML.Declaration.opens(input) else { return try instruction(&input, from: start) }
-            guard isAtStart else { throw error(.whitespaceBeforeDeclaration, at: start) }
+            guard W3C.XML.Declaration.opens(input) else { return try instruction(&input) }
+            guard isAtStart else { throw error(.whitespaceBeforeDeclaration) }
             let declaration: W3C.XML.Declaration
             do throws(W3C.XML.Parse.Fault) {
                 declaration = try W3C.XML.Parse.XMLDeclaration<ArraySlice<Byte>>().parse(locating: &input)
@@ -21,33 +20,32 @@ extension W3C.XML.Reader {
                 throw self.error(error)
             }
             self.declaration = declaration
-            return emit(.declaration(declaration), from: start, to: input.startIndex)
+            return emit(.declaration(declaration), to: input.startIndex)
 
         case .comment:
-            return try comment(&input, from: start)
+            return try comment(&input)
 
         case .doctype:
-            return try doctype(&input, from: start)
+            return try doctype(&input)
 
         case .cdata, .markup:
-            throw error(.expected("comment or DOCTYPE"), at: start)
+            throw error(.expected("comment or DOCTYPE"))
 
         case .tag, .text:
             phase = .content
-            return try element(&input, from: start)
+            return try element(&input)
         }
     }
 
     mutating func content(_ kind: Scan.Kind, _ token: Scan.Token) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
-        let start = source.head
-        var input = source.text[start..<token.lookahead]
+        var input = source.rest(to: token.lookahead)
 
         switch kind {
         case .instruction:
-            return try instruction(&input, from: start)
+            return try instruction(&input)
 
         case .comment:
-            return try comment(&input, from: start)
+            return try comment(&input)
 
         case .cdata:
             let text: String
@@ -56,35 +54,33 @@ extension W3C.XML.Reader {
             } catch {
                 throw self.error(error)
             }
-            return emit(.cdata(text), from: start, to: input.startIndex)
+            return emit(.cdata(text), to: input.startIndex)
 
         case .tag, .text, .doctype, .markup:
             guard kind == .tag, input.dropFirst().first != ASCII.Code.solidus.byte else {
-                return try end(&input, from: start)
+                return try end(&input)
             }
-            return try element(&input, from: start)
+            return try element(&input)
         }
     }
 
     mutating func epilogue(_ kind: Scan.Kind, _ token: Scan.Token) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
-        let start = source.head
-        var input = source.text[start..<token.lookahead]
+        var input = source.rest(to: token.lookahead)
 
         switch kind {
         case .instruction:
-            return try instruction(&input, from: start)
+            return try instruction(&input)
 
         case .comment, .cdata, .doctype, .markup:
-            return try comment(&input, from: start)
+            return try comment(&input)
 
         case .tag, .text:
-            throw error(.multipleRootElements, at: start)
+            throw error(.multipleRootElements)
         }
     }
 
     mutating func text(_ token: Scan.Token) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
-        let start = source.head
-        var input = source.text[start..<token.lookahead]
+        var input = source.rest(to: token.lookahead)
         let text: String
         do throws(W3C.XML.Parse.Fault) {
             text = try W3C.XML.Parse.NonEmptyTextContent<ArraySlice<Byte>>().parse(locating: &input)
@@ -92,7 +88,7 @@ extension W3C.XML.Reader {
             guard error.reason == .expected("text content") else { throw self.error(error) }
             throw self.error(.expected("</"), at: error.offset)
         }
-        return emit(.text(text), from: start, to: input.startIndex)
+        return emit(.text(text), to: input.startIndex)
     }
 
     mutating func close() {
@@ -105,44 +101,28 @@ extension W3C.XML.Reader {
         }
     }
 
-    private mutating func emit(_ event: W3C.XML.Event, from start: Int, to end: Int) -> W3C.XML.Event {
-        occurred(at: start)
-        isAtStart = false
-        consume(to: end)
-        return event
-    }
-
-    private mutating func instruction(
-        _ input: inout ArraySlice<Byte>,
-        from start: Int
-    ) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
+    private mutating func instruction(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
         let instruction: W3C.XML.Instruction
         do throws(W3C.XML.Parse.Fault) {
             instruction = try W3C.XML.Parse.ProcessingInstruction<ArraySlice<Byte>>(namespaces: namespaces).parse(locating: &input)
         } catch {
             throw self.error(error)
         }
-        return emit(.instruction(instruction), from: start, to: input.startIndex)
+        return emit(.instruction(instruction), to: input.startIndex)
     }
 
-    private mutating func comment(
-        _ input: inout ArraySlice<Byte>,
-        from start: Int
-    ) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
+    private mutating func comment(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
         let comment: String
         do throws(W3C.XML.Parse.Fault) {
             comment = try W3C.XML.Parse.Comment<ArraySlice<Byte>>().parse(locating: &input)
         } catch {
             throw self.error(error)
         }
-        return emit(.comment(comment), from: start, to: input.startIndex)
+        return emit(.comment(comment), to: input.startIndex)
     }
 
-    private mutating func doctype(
-        _ input: inout ArraySlice<Byte>,
-        from start: Int
-    ) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
-        guard !hasDoctype else { throw error(.expected("one DOCTYPE"), at: start) }
+    private mutating func doctype(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
+        guard !hasDoctype else { throw error(.expected("one DOCTYPE")) }
         var subset: (start: ArraySlice<Byte>, rest: ArraySlice<Byte>)?
         let doctype: W3C.XML.Doctype
         do throws(W3C.XML.Parse.Error.Reason) {
@@ -154,7 +134,7 @@ extension W3C.XML.Reader {
         if let subset {
             try declare(subset.start.dropLast(subset.rest.count))
         }
-        return emit(.doctype(doctype), from: start, to: input.startIndex)
+        return emit(.doctype(doctype), to: input.startIndex)
     }
 
     private mutating func declare(_ subset: ArraySlice<Byte>) throws(W3C.XML.Parse.Error) {
@@ -173,20 +153,18 @@ extension W3C.XML.Reader {
         expansion = W3C.XML.Entity.Expansion(declarations: declarations, limits: limits, depth: levels)
     }
 
-    private mutating func element(
-        _ input: inout ArraySlice<Byte>,
-        from start: Int
-    ) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
+    private mutating func element(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
         let levels = Int(clamping: depth)
-        guard open.count < levels else { throw error(.depthExceeded(limit: levels), at: start) }
+        guard open.count < levels else { throw error(.depthExceeded(limit: levels)) }
 
+        let start = input.startIndex
         var tag: W3C.XML.Parse.StartTagOutput
         do throws(W3C.XML.Parse.Fault) {
             tag = try W3C.XML.Parse.Start<ArraySlice<Byte>>(attributes: declarations.attributes).parse(locating: &input)
-            let expandedBytes = expansion?.expandedBytes ?? declarations.expandedBytes
-            var total = expandedBytes + defaultedBytes
-            try tag.count(into: &total, limits: limits, at: start)
-            defaultedBytes = total - expandedBytes
+            var expandedBytes = expansion?.expandedBytes ?? declarations.expandedBytes
+            try tag.count(into: &expandedBytes, limits: limits, at: start)
+            expansion?.expandedBytes = expandedBytes
+            declarations.expandedBytes = expandedBytes
         } catch {
             throw self.error(error)
         }
@@ -195,13 +173,12 @@ extension W3C.XML.Reader {
             do throws(W3C.XML.Parse.Error.Reason) {
                 try bindings.enter(tag.name, attributes: tag.attributes, namespaces: tag.namespaces)
             } catch {
-                throw self.error(error, at: start)
+                throw self.error(error)
             }
         }
 
         let event = emit(
             .start(name: tag.name, attributes: tag.attributes, namespaces: tag.namespaces),
-            from: start,
             to: input.startIndex
         )
         open.append((tag.name, position))
@@ -211,10 +188,7 @@ extension W3C.XML.Reader {
         return event
     }
 
-    private mutating func end(
-        _ input: inout ArraySlice<Byte>,
-        from start: Int
-    ) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
+    private mutating func end(_ input: inout ArraySlice<Byte>) throws(W3C.XML.Parse.Error) -> W3C.XML.Event {
         let name: W3C.XML.Name
         do throws(W3C.XML.Parse.Fault) {
             name = try W3C.XML.Parse.End<ArraySlice<Byte>>().parse(locating: &input)
@@ -224,11 +198,11 @@ extension W3C.XML.Reader {
         if let current = open.last, current.name.qualified != name.qualified {
             throw W3C.XML.Parse.Error(
                 reason: .mismatchedTags(open: current.name.qualified, close: name.qualified),
-                position: source.position(at: start),
+                position: source.position,
                 opening: current.position
             )
         }
-        let event = emit(.end(name: name), from: start, to: input.startIndex)
+        let event = emit(.end(name: name), to: input.startIndex)
         close()
         return event
     }

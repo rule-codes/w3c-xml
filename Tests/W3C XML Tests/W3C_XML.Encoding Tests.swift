@@ -66,6 +66,13 @@ extension `W3C.XML.Encoding Tests` {
             #expect(try W3C.XML.Document(bytes, encoding: .iso8859_1).root.textContent == "é")
         }
 
+        @Test(arguments: [W3C.XML.Encoding.utf16be, .utf16le])
+        func `bytes known to be UTF-16 are not read as ASCII`(encoding: W3C.XML.Encoding) {
+            #expect(throws: W3C.XML.Parse.Error.self) {
+                try W3C.XML.Document(latin1("<ab/>\n"), encoding: encoding)
+            }
+        }
+
         @Test
         func `a string is read as it is whatever its declaration states`() throws {
             let document = try W3C.XML.Document("<?xml version='1.0' encoding='Shift_JIS'?><a>é</a>")
@@ -94,8 +101,8 @@ extension `W3C.XML.Encoding Tests` {
 
         @Test
         func `UTF-8 reads every width and every end of line`() throws {
-            let written: String = "<a>\r\né\r\r\n€\n\r\u{1F600}\u{7F}\u{85}\u{FFFD}\r</a>"
-            let read: String = "\né\n\n€\n\n\u{1F600}\u{7F}\u{85}\u{FFFD}\n"
+            let written: String = "<a>\r\né\r\r\n€\n\r\u{1F600}\u{40000}\u{10FFFF}\u{F900}\u{7F}\u{85}\u{FFFD}\r</a>"
+            let read: String = "\né\n\n€\n\n\u{1F600}\u{40000}\u{10FFFF}\u{F900}\u{7F}\u{85}\u{FFFD}\n"
             let document = try W3C.XML.Document([UInt8](written.utf8))
             #expect(document.root.textContent == read)
         }

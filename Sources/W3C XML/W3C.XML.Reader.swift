@@ -32,8 +32,6 @@ extension W3C.XML {
 
         var expansion: W3C.XML.Entity.Expansion?
 
-        var defaultedBytes = 0
-
         var isAtStart = true
 
         var hasDoctype = false
@@ -76,8 +74,20 @@ extension W3C.XML.Reader {
         }
     }
 
-    mutating func occurred(at index: Int) {
-        position = source.position(at: index)
+    mutating func consume(to index: Int) {
+        source.consume(to: index)
+        scan = Scan()
+    }
+
+    mutating func emit(_ event: W3C.XML.Event, to index: Int) -> W3C.XML.Event {
+        position = source.position
+        isAtStart = false
+        consume(to: index)
+        return event
+    }
+
+    func error(_ reason: W3C.XML.Parse.Error.Reason) -> W3C.XML.Parse.Error {
+        W3C.XML.Parse.Error(reason: reason, position: source.position)
     }
 
     func error(_ reason: W3C.XML.Parse.Error.Reason, at index: Int) -> W3C.XML.Parse.Error {

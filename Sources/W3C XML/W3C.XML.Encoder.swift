@@ -235,13 +235,16 @@ extension W3C.XML.Encoder {
         into buffer: inout Buffer
     ) where Buffer.Element == UInt8 {
         buffer.append(contentsOf: "<![CDATA[".utf8)
-        var brackets = 0
+        var last: (UInt8?, UInt8?) = (nil, nil)
         for byte in text.utf8 {
-            if byte == ASCII.Code.greaterThanSign.byte.underlying, brackets >= 2 {
+            if byte == ASCII.Code.greaterThanSign.byte.underlying,
+                last.0 == ASCII.Code.rightBracket.byte.underlying,
+                last.1 == ASCII.Code.rightBracket.byte.underlying
+            {
                 buffer.append(contentsOf: "]]><![CDATA[".utf8)
             }
             buffer.append(byte)
-            brackets = byte == ASCII.Code.rightBracket.byte.underlying ? brackets + 1 : 0
+            last = (last.1, byte)
         }
         buffer.append(contentsOf: "]]>".utf8)
     }
@@ -347,7 +350,7 @@ extension W3C.XML.Encoder {
     package func appendIndent<Buffer: RangeReplaceableCollection>(
         into buffer: inout Buffer
     ) where Buffer.Element == UInt8 {
-        for _ in 0..<depth {
+        for _ in stride(from: 0, to: depth, by: 1) {
             buffer.append(contentsOf: options.indent.utf8)
         }
     }

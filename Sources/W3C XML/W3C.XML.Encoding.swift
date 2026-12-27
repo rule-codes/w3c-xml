@@ -126,20 +126,17 @@ extension W3C.XML.Encoding {
     private func opening(of text: W3C.XML.Parse.ByteInput) -> W3C.XML.Parse.ByteInput {
         guard self == .utf16be || self == .utf16le else { return text }
         var opening: [Byte] = []
-        for unit in units(of: text) {
-            guard unit < 0x80 else { break }
-            let byte = Byte(bitPattern: UInt8(truncatingIfNeeded: unit))
-            opening.append(byte)
-            if byte == ASCII.Code.greaterThanSign.byte { break }
+        var rest = text
+        while let unit = unit(of: rest), unit < 0x80, opening.last != ASCII.Code.greaterThanSign.byte {
+            opening.append(Byte(bitPattern: UInt8(truncatingIfNeeded: unit)))
+            rest = rest.dropFirst(2)
         }
         return ArraySlice(opening)
     }
 
-    func units(of bytes: W3C.XML.Parse.ByteInput) -> some Swift::Sequence<UInt16> {
-        let high = self == .utf16be ? bytes.startIndex : bytes.startIndex + 1
-        let low = self == .utf16be ? bytes.startIndex + 1 : bytes.startIndex
-        return (0..<bytes.count / 2).lazy.map { index in
-            UInt16(bytes[high + 2 * index].bitPattern) << 8 | UInt16(bytes[low + 2 * index].bitPattern)
-        }
+    func unit(of bytes: ArraySlice<Byte>) -> UInt16? {
+        guard let first = bytes.first?.bitPattern, let second = bytes.dropFirst().first?.bitPattern else { return nil }
+        let (high, low) = self == .utf16le ? (second, first) : (first, second)
+        return UInt16(high) << 8 | UInt16(low)
     }
 }

@@ -126,14 +126,13 @@ extension W3C.XML.Document.Parser: Parsing {
                     limits: limits,
                     depth: levels
                 )
-                let start = markup.startIndex
                 let expanded: [Byte]
                 do throws(W3C.XML.Parse.Error.Reason) {
                     expanded = try expansion.markup(markup)
                 } catch {
                     throw W3C.XML.Parse.Fault(reason: error, offset: expansion.reference)
                 }
-                source.expand(from: start, expansion.inclusions)
+                source.expand(markup, expansion.inclusions)
                 markup = ArraySlice(expanded)
                 declarations.expandedBytes = expansion.expandedBytes
             }

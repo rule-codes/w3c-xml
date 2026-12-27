@@ -52,3 +52,18 @@ extension Cursor.`Protocol` where Element == Byte, Failure == Never {
         seek(to: saved)
     }
 }
+
+extension ArraySlice<Byte> {
+
+    func before(_ index: Int) -> Self {
+        prefix((startIndex..<Swift::max(index, startIndex)).count)
+    }
+}
+
+extension [Byte] {
+
+    func slice(from start: Int, to end: Int) -> ArraySlice<Byte> {
+        let end = Swift::min(Swift::max(end, 0), count)
+        return self[Swift::min(Swift::max(start, 0), end)..<end]
+    }
+}

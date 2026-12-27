@@ -29,10 +29,10 @@
   },
   {
     "place": "Sources/W3C XML/W3C.XML.Parse.StartTagOutput.swift complete arithmetic",
-    "digest": "d09d056e7d349db0-70a5b134e07f5bfe",
+    "digest": "d09d056e7d349db0-f1000e678debaa89",
     "claim": "safe",
     "reason": "Each attribute is counted once: append(_:) on the line above stored it, or its namespace, or threw, and contains(_:) in the loop passes over a name that is stored. The names and values counted therefore all stand in memory at the same time, and an Int counts more bytes than any memory holds.",
-    "writer": 9664
+    "writer": 9744
   },
   {
     "place": "Sources/W3C XML/W3C.XML.Entity.Declarations.swift W3C.XML.Entity.Declarations.isEmpty result",
@@ -64,16 +64,86 @@
   },
   {
     "place": "Sources/W3C XML/W3C.XML.Parse.Error.swift description index",
-    "digest": "625f4f7b9879f343-d478a1b4bbcd87fc",
+    "digest": "625f4f7b9879f343-458355e278762e60",
     "claim": "safe",
     "reason": "The index is text.startIndex, read from the same text variable that is inserted into, with no change of it in between, and a string takes an insertion at its own start, also when it is empty. text is the position's description, set on the line above. Appending to the reason instead takes 3 allocations where this takes 1.",
-    "writer": 9664
+    "writer": 9744
   },
   {
     "place": "Sources/W3C XML/W3C.XML.Parse.Error.swift description index",
-    "digest": "4c66fa8e6d71f815-d478a1b4bbcd87fc",
+    "digest": "4c66fa8e6d71f815-458355e278762e60",
     "claim": "safe",
     "reason": "The index is text.startIndex, read from the same text variable that is inserted into, with no change of it in between, and a string takes an insertion at its own start, also when it is empty. text was last changed by the insertion on the line above, which had ended before the index was read. Appending to the reason instead takes 3 allocations where this takes 1.",
-    "writer": 9664
+    "writer": 9744
+  },
+  {
+    "place": "Sources/W3C XML/Input+Bridging.swift before range",
+    "digest": "1b0b1c42d4a2806d-5403d218cf316a3d",
+    "claim": "safe",
+    "reason": "The upper bound is the larger of index and startIndex, by the call of max in the same expression, so it is never below the lower bound, which is startIndex itself.",
+    "writer": 9744
+  },
+  {
+    "place": "Sources/W3C XML/Input+Bridging.swift slice index",
+    "digest": "0d445d9fed209f9d-5403d218cf316a3d",
+    "claim": "safe",
+    "reason": "The line above puts end between 0 and count, and the lower bound is the smaller of end and a number that max keeps at 0 or more, so both bounds are between 0 and count. A form that the tool can prove, with a guard and two returns, made the reader about 10% slower on plain text.",
+    "writer": 9744
+  },
+  {
+    "place": "Sources/W3C XML/Input+Bridging.swift slice range",
+    "digest": "1b1fe0a23e206453-5403d218cf316a3d",
+    "claim": "safe",
+    "reason": "The lower bound is the smaller of its value and end, by the outer call of min in the same expression, so it never passes the upper bound, which is end.",
+    "writer": 9744
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Reader.Source.swift expand unseen",
+    "digest": "87d9889f78906097-d588b011277ea560",
+    "claim": "safe",
+    "reason": "The range is the line above: the indices of a prefix of rest, and rest is a slice of the same text, by slice(from:to:), with no change of text in between. So the range lies inside text, which is all that a replacement asks.",
+    "writer": 9744
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Encoding.swift W3C.XML.Encoding.namesEncoding comparison",
+    "digest": "eb8d69cb94f4b25a",
+    "claim": "unnoticeable",
+    "reason": "namesEncoding only spares the reading of an XML declaration that names no encoding. Where it says yes without cause, the initializer reads the declaration, finds no name, also when it cannot read it, and then takes the same UTF-8; only the speed differs.",
+    "writer": 9744
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Encoding.swift W3C.XML.Encoding.namesEncoding result",
+    "digest": "d674b2aa2fb6cc7e",
+    "claim": "unnoticeable",
+    "reason": "namesEncoding only spares the reading of an XML declaration that names no encoding. Where it says yes without cause, the initializer reads the declaration, finds no name, also when it cannot read it, and then takes the same UTF-8; only the speed differs.",
+    "writer": 9744
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Parse.Source.swift W3C.XML.Parse.Source.isPlain result",
+    "digest": "0beda34f94bc9340",
+    "claim": "unnoticeable",
+    "reason": "isPlain only spares a copy: where every byte stands for itself, read(as:) takes the input as the text. Where it says no without cause, the decoder makes the same text, with no reason to fail, and every result and position is the same; only the speed differs.",
+    "writer": 9744
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Reader.Scan.swift W3C.XML.Reader.Scan.doctype comparison",
+    "digest": "0deabc770bd2b8d2",
+    "claim": "unnoticeable",
+    "reason": "The guard lets the scan of the internal subset wait for the bytes that can end a comment or an instruction. At least two bytes, ] and >, must still follow that end before doctype(in:) can give a token, so waiting for one byte more never makes the token later or different.",
+    "writer": 9744
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Reader.Scan.swift W3C.XML.Reader.Scan.doctype comparison",
+    "digest": "a6943472c3611435",
+    "claim": "unnoticeable",
+    "reason": "The guard lets the scan of the internal subset wait for the four bytes that tell a comment from another declaration. At least ] and > must follow any declaration before doctype(in:) can give a token, so waiting for one byte more never makes the token later or different.",
+    "writer": 9744
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Reader.Source.swift W3C.XML.Reader.Source.compact comparison",
+    "digest": "a3685121a7d68f6f",
+    "claim": "unnoticeable",
+    "reason": "compact() only gives back the storage of text that was read. Every event and position is the same whether it runs at 4096 bytes read or at 4097; only when the storage is given back differs.",
+    "writer": 9744
   }
 ]
