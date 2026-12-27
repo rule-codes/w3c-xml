@@ -45,16 +45,11 @@ extension W3C.XML.Parse.Name {
                 _ = input.next()
                 length += 1
             } else if byte.bitPattern >= 0x80 {
-                let saved = input.checkpoint
                 do throws(Failure) {
                     let scalar = try consumeUTF8Scalar(&input)
-                    guard W3C.XML.isNameChar(scalar) else {
-                        input.seek(to: saved)
-                        break
-                    }
+                    guard W3C.XML.isNameChar(scalar) else { break }
                     length += scalar.utf8.count
                 } catch {
-                    input.seek(to: saved)
                     break
                 }
             } else {

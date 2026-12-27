@@ -1,0 +1,79 @@
+[
+  {
+    "place": "Sources/W3C XML/Input+Bridging.swift xmlString unseen",
+    "digest": "9a2b91549d8ea44d-e1b53bb287a1f072",
+    "claim": "safe",
+    "reason": "The initializer stops for a negative capacity, for a result above the capacity, and for bytes left unwritten. Both callers hand over a count that starts at zero or more and only grows: length in Parse.Name.parse and count in XMLDeclaration.parseQuotedValue. The loop adds one to written only after it wrote buffer[written], and only while written < buffer.count.",
+    "writer": 9664
+  },
+  {
+    "place": "Sources/W3C XML/Input+Bridging.swift xmlString index",
+    "digest": "4717fb6311a93d4b-e1b53bb287a1f072",
+    "claim": "safe",
+    "reason": "The condition of the loop on the line above, written < buffer.count, keeps the index below the end, and written starts at zero and only grows by one, so it is never negative.",
+    "writer": 9664
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Parse.Name.swift parse arithmetic",
+    "digest": "d9c010842aa17e3b-ead4b40fdb8923f0",
+    "claim": "safe",
+    "reason": "The line above, `_ = input.next()`, takes one byte of the input for each time one is added, so length is never more than the bytes read; an Int counts more bytes than any memory holds.",
+    "writer": 9664
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Parse.Name.swift parse arithmetic",
+    "digest": "445a5b830bb0f6e4-ead4b40fdb8923f0",
+    "claim": "safe",
+    "reason": "consumeUTF8Scalar on the lines above took as many bytes of the input as the scalar has in UTF-8, since it refuses overlong forms with `scalarValue >= least`, so length is never more than the bytes read; an Int counts more bytes than any memory holds.",
+    "writer": 9664
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Parse.StartTagOutput.swift complete arithmetic",
+    "digest": "d09d056e7d349db0-70a5b134e07f5bfe",
+    "claim": "safe",
+    "reason": "Each attribute is counted once: append(_:) on the line above stored it, or its namespace, or threw, and contains(_:) in the loop passes over a name that is stored. The names and values counted therefore all stand in memory at the same time, and an Int counts more bytes than any memory holds.",
+    "writer": 9664
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Entity.Declarations.swift W3C.XML.Entity.Declarations.isEmpty result",
+    "digest": "44d3ce4960da78bd",
+    "claim": "unnoticeable",
+    "reason": "isEmpty only lets the parser and the reader pass over the expansion of a document that declares no entity. Expansion includes nothing where declares(_:) is false for every name, so it then gives the same bytes with no inclusions, and every result and position is the same; only the speed differs.",
+    "writer": 9664
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Entity.Expansion.swift W3C.XML.Entity.Expansion.validate call",
+    "digest": "a6ccc982c292948e",
+    "claim": "unnoticeable",
+    "reason": "validated only spares a second check of replacement text that was found well-formed. The same name has the same replacement text and declarations, so the check passes again; only the speed differs.",
+    "writer": 9664
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Namespace.Bindings.swift W3C.XML.Namespace.Bindings.uri result",
+    "digest": "203903b3ff8457e9",
+    "claim": "unnoticeable",
+    "reason": "The name is only compared with the names of other prefixes, to find an attribute that stands twice. declare(_:) refuses an empty name for a prefix and the xml name for any other prefix, so neither the xml name nor an empty one ever equals that of another prefix.",
+    "writer": 9664
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Parse.StartTagOutput.swift W3C.XML.Parse.StartTagOutput.append comparison",
+    "digest": "7908d4fd8b2b442f",
+    "claim": "unnoticeable",
+    "reason": "seen only makes the search for a name faster from the ninth attribute on. Where it stays nil, contains(_:) reads the attributes themselves and gives the same answer.",
+    "writer": 9664
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Parse.Error.swift description index",
+    "digest": "625f4f7b9879f343-d478a1b4bbcd87fc",
+    "claim": "safe",
+    "reason": "The index is text.startIndex, read from the same text variable that is inserted into, with no change of it in between, and a string takes an insertion at its own start, also when it is empty. text is the position's description, set on the line above. Appending to the reason instead takes 3 allocations where this takes 1.",
+    "writer": 9664
+  },
+  {
+    "place": "Sources/W3C XML/W3C.XML.Parse.Error.swift description index",
+    "digest": "4c66fa8e6d71f815-d478a1b4bbcd87fc",
+    "claim": "safe",
+    "reason": "The index is text.startIndex, read from the same text variable that is inserted into, with no change of it in between, and a string takes an insertion at its own start, also when it is empty. text was last changed by the insertion on the line above, which had ended before the index was read. Appending to the reason instead takes 3 allocations where this takes 1.",
+    "writer": 9664
+  }
+]

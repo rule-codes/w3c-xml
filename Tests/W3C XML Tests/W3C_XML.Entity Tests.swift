@@ -62,12 +62,12 @@ extension `W3C.XML.Entity Tests` {
         @Test
         func `an entity is included after each section that keeps its reference as text`() throws {
             let doc = try W3C.XML.Document(
-                #"<!DOCTYPE a [<!ENTITY e "x">]><a><![CDATA[&e;]]>&e;<!--&e;-->&e;<?p &e;?>&e;</a>"#
+                #"<!DOCTYPE a [<!ENTITY e "x">]><a><![CDATA['&e;']]>&e;<!-->'&e;'-->&e;<?p >'&e;'?>&e;</a>"#
             )
             #expect(
                 doc.root.content == [
-                    .cdata("&e;"), .text("x"), .comment("&e;"), .text("x"),
-                    .instruction(W3C.XML.Instruction(target: "p", data: "&e;")), .text("x"),
+                    .cdata("'&e;'"), .text("x"), .comment(">'&e;'"), .text("x"),
+                    .instruction(W3C.XML.Instruction(target: "p", data: ">'&e;'")), .text("x"),
                 ]
             )
         }
@@ -191,7 +191,7 @@ extension `W3C.XML.Entity Tests` {
 
         @Test(
             arguments: [
-                ("&e", .expected(";")), ("&;", .invalidName), ("&e e;", .expected(";")),
+                ("<b", .unexpectedEndOfInput(expected: "> or />")), ("&e", .expected(";")), ("&;", .invalidName), ("&e e;", .expected(";")),
                 ("<!-- &e;", .unexpectedEndOfInput(expected: "-->")), ("&close;", .expected("well-formed replacement text for entity close")),
             ] as [(String, W3C.XML.Parse.Error.Reason)]
         )

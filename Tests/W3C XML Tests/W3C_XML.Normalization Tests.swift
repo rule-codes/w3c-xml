@@ -40,7 +40,7 @@ extension `W3C.XML Normalization Tests` {
             #expect(document.root.attribute("b") == " |\n")
         }
 
-        @Test(arguments: ["ID", "IDREF", "IDREFS", "ENTITY", "ENTITIES", "NMTOKEN", "NMTOKENS", "(x|y)", "NOTATION (x|y)"])
+        @Test(arguments: ["ID", "IDREF", "IDREFS", "ENTITY", "ENTITIES", "NMTOKEN", "NMTOKENS", "(x|y)", "( x | y )", "NOTATION (x|y)"])
         func `a value of a declared type other than CDATA loses its spare spaces`(type: String) throws {
             let document = try W3C.XML.Document(
                 "<!DOCTYPE a [<!ATTLIST a b \(type) #IMPLIED c CDATA #IMPLIED>]><a b=' x \n&#32;y&#9; ' c=' x  y '/>"
