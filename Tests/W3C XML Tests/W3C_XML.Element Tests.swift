@@ -62,12 +62,6 @@ struct `W3C.XML.Element Tests` {
     }
 
     @Test
-    func `escaped text reads back as it was`() throws {
-        let text = "a < b && c > d \"e\" 'f'"
-        #expect(try W3C.XML.fragment("<t>\(W3C.XML.Entity.escapeText(text))</t>").textContent == text)
-    }
-
-    @Test
     func `a fragment deeper than the limit is refused`() throws {
         #expect(try W3C.XML.fragment("<a><b/></a>").children.count == 1)
         let error = #expect(throws: W3C.XML.Parse.Error.self) {

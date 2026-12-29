@@ -50,28 +50,3 @@ extension W3C.XML.Entity {
         return Unicode.Scalar(value)
     }
 }
-
-extension W3C.XML.Entity {
-
-    @inlinable
-    public static func escapeText(_ text: String) -> String {
-        var result = ""
-        result.reserveCapacity(text.count)
-
-        for char in text {
-            switch char {
-            case "<":
-                result += "&lt;"
-
-            case "&":
-                result += "&amp;"
-
-            default:
-                result.append(char)
-            }
-        }
-
-        return result
-    }
-
-}
