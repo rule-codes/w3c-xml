@@ -141,6 +141,49 @@ extension W3C.XML.Encoder {
         _ element: W3C.XML.Element,
         into buffer: inout Buffer
     ) throws(W3C.XML.Encode.Error) where Buffer.Element == UInt8 {
+        var open: [(element: W3C.XML.Element, content: ArraySlice<W3C.XML.Content>, hasElementChildren: Bool)] = []
+        var next: W3C.XML.Element? = element
+        while true {
+            if let element = next {
+                next = nil
+                if try encodeStartTag(element, into: &buffer) {
+                    let hasElementChildren = element.content.contains { $0.isElement }
+                    open.append((element: element, content: element.content[...], hasElementChildren: hasElementChildren))
+                    depth += 1
+                }
+            }
+
+            guard let last = open.indices.last else { return }
+
+            if let content = open[last].content.popFirst() {
+                if options.prettyPrint && open[last].hasElementChildren && content.isElement {
+                    buffer.append(ASCII.Code.lf.byte.underlying)
+                    appendIndent(into: &buffer)
+                }
+                if case .element(let child) = content {
+                    next = child
+                } else {
+                    try encodeContent(content, into: &buffer)
+                }
+                continue
+            }
+
+            let closed = open.removeLast()
+            depth -= 1
+
+            if options.prettyPrint && closed.hasElementChildren {
+                buffer.append(ASCII.Code.lf.byte.underlying)
+                appendIndent(into: &buffer)
+            }
+            encodeEndTag(closed.element, into: &buffer)
+        }
+    }
+
+    @inlinable
+    package func encodeStartTag<Buffer: RangeReplaceableCollection>(
+        _ element: W3C.XML.Element,
+        into buffer: inout Buffer
+    ) throws(W3C.XML.Encode.Error) -> Bool where Buffer.Element == UInt8 {
         try Self.validate(tagOf: element)
 
         buffer.append(ASCII.Code.lessThanSign.byte.underlying)
@@ -170,36 +213,23 @@ extension W3C.XML.Encoder {
         }
 
         if element.content.isEmpty, options.emptyElementForm == .selfClosing {
-
             buffer.append(ASCII.Code.solidus.byte.underlying)
             buffer.append(ASCII.Code.greaterThanSign.byte.underlying)
-        } else {
-            buffer.append(ASCII.Code.greaterThanSign.byte.underlying)
-
-            let hasElementChildren = element.content.contains { $0.isElement }
-
-            depth += 1
-
-            for content in element.content {
-                if options.prettyPrint && hasElementChildren && content.isElement {
-                    buffer.append(ASCII.Code.lf.byte.underlying)
-                    appendIndent(into: &buffer)
-                }
-                try encodeContent(content, into: &buffer)
-            }
-
-            depth -= 1
-
-            if options.prettyPrint && hasElementChildren {
-                buffer.append(ASCII.Code.lf.byte.underlying)
-                appendIndent(into: &buffer)
-            }
-
-            buffer.append(ASCII.Code.lessThanSign.byte.underlying)
-            buffer.append(ASCII.Code.solidus.byte.underlying)
-            appendName(element.name, into: &buffer)
-            buffer.append(ASCII.Code.greaterThanSign.byte.underlying)
+            return false
         }
+        buffer.append(ASCII.Code.greaterThanSign.byte.underlying)
+        return true
+    }
+
+    @inlinable
+    package func encodeEndTag<Buffer: RangeReplaceableCollection>(
+        _ element: W3C.XML.Element,
+        into buffer: inout Buffer
+    ) where Buffer.Element == UInt8 {
+        buffer.append(ASCII.Code.lessThanSign.byte.underlying)
+        buffer.append(ASCII.Code.solidus.byte.underlying)
+        appendName(element.name, into: &buffer)
+        buffer.append(ASCII.Code.greaterThanSign.byte.underlying)
     }
 
     @inlinable
@@ -290,7 +320,7 @@ extension W3C.XML.Encoder {
     }
 
     @inlinable
-    package mutating func encodeAttributeValue<Buffer: RangeReplaceableCollection>(
+    package func encodeAttributeValue<Buffer: RangeReplaceableCollection>(
         _ value: String,
         into buffer: inout Buffer
     ) throws(W3C.XML.Encode.Error) where Buffer.Element == UInt8 {
