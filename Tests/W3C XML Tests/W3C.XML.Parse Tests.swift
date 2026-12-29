@@ -30,9 +30,10 @@ struct `W3C.XML.Parse Tests` {
     }
 
     @Test(arguments: ["a", "\u{800}", "\u{1FFF}b", "\u{10000}", "é\u{EFFFF}-9", "p:é"])
-    func `a name is read to its last character`(name: String) {
+    func `a name is read to its last character`(name: String) throws {
         let (result, rest) = Self.read(Array("\(name)=".utf8), with: W3C.XML.Parse.Name<Input>())
-        #expect(result == .success(W3C.XML.Name(name)))
+        let expected = try W3C.XML.Name(name)
+        #expect(result == .success(expected))
         #expect(rest == Array("=".utf8))
     }
 

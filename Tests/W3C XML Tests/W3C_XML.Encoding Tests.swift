@@ -134,7 +134,7 @@ extension `W3C.XML.Encoding Tests` {
         @Test
         func `a document that was not UTF-8 is written with the encoding it is written in`() throws {
             let document = try W3C.XML.Document(latin1("<?xml version='1.0' encoding='ISO-8859-1'?><a>é</a>"))
-            let written = document.encode()
+            let written = try document.encode()
             #expect(String(decoding: written, as: UTF8.self) == "<?xml version=\"1.0\" encoding=\"UTF-8\"?><a>é</a>")
             #expect(try W3C.XML.Document(written).root == document.root)
         }

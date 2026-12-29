@@ -55,10 +55,10 @@ struct `W3C.XML.Element Tests` {
     }
 
     @Test
-    func `a name is written as its prefix and local part`() {
-        #expect("\(W3C.XML.Name(local: "item", prefix: "a"))" == "a:item")
-        #expect(W3C.XML.Name(local: "item", prefix: "a") == "a:item")
-        #expect("\(W3C.XML.Name(local: "item"))" == "item")
+    func `a name is written as its prefix and local part`() throws {
+        #expect(try "\(W3C.XML.Name(local: "item", prefix: "a"))" == "a:item")
+        #expect(try W3C.XML.Name(local: "item", prefix: "a") == "a:item")
+        #expect(try "\(W3C.XML.Name(local: "item"))" == "item")
     }
 
     @Test

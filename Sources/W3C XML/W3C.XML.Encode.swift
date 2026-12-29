@@ -16,9 +16,9 @@ extension W3C.XML {
 extension W3C.XML.Encode {
 
     @inlinable
-    public func callAsFunction(options: W3C.XML.Options = W3C.XML.Options()) -> [UInt8] {
+    public func callAsFunction(options: W3C.XML.Options = W3C.XML.Options()) throws(Error) -> [UInt8] {
         var buffer: [UInt8] = []
-        callAsFunction(into: &buffer, options: options)
+        try callAsFunction(into: &buffer, options: options)
         return buffer
     }
 
@@ -26,9 +26,9 @@ extension W3C.XML.Encode {
     public func callAsFunction<Buffer: RangeReplaceableCollection>(
         into buffer: inout Buffer,
         options: W3C.XML.Options = W3C.XML.Options()
-    ) where Buffer.Element == UInt8 {
+    ) throws(Error) where Buffer.Element == UInt8 {
         var encoder = W3C.XML.Encoder(options: options)
-        encoder.encode(document, into: &buffer)
+        try encoder.encode(document, into: &buffer)
     }
 }
 
@@ -42,10 +42,10 @@ extension W3C.XML.Document {
 extension W3C.XML.Element {
 
     @inlinable
-    public func encode(options: W3C.XML.Options = W3C.XML.Options()) -> [UInt8] {
+    public func encode(options: W3C.XML.Options = W3C.XML.Options()) throws(W3C.XML.Encode.Error) -> [UInt8] {
         var buffer: [UInt8] = []
         var encoder = W3C.XML.Encoder(options: options)
-        encoder.encodeElement(self, into: &buffer)
+        try encoder.encodeElement(self, into: &buffer)
         return buffer
     }
 

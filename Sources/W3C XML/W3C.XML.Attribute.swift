@@ -13,11 +13,5 @@ extension W3C.XML {
             self.name = name
             self.value = value
         }
-
-        @inlinable
-        public init(name: String, value: String) {
-            self.name = Name(name)
-            self.value = value
-        }
     }
 }

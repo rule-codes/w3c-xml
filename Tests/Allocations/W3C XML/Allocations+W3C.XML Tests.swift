@@ -26,7 +26,7 @@
             // CEILING: the bytes are appended to the caller's buffer, which takes storage to hold them.
             Self.record("W3C.XML.Encode.callAsFunction(into:options:)", expected: 1) {
                 var buffer: [UInt8] = []
-                encode.callAsFunction(into: &buffer)
+                do { try encode.callAsFunction(into: &buffer) } catch {}
                 Benchmark.consume(buffer)
             }
         }

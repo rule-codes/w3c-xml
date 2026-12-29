@@ -43,7 +43,7 @@ struct `W3C.XML.Doctype Tests` {
     @Test
     func `an empty default namespace is encoded as empty`() throws {
         let element = W3C.XML.Element(name: "a", namespaces: [W3C.XML.Namespace(uri: nil as IETF.RFC.`3987`.IRI.Reference?)])
-        #expect(String(decoding: element.encode(), as: UTF8.self) == "<a xmlns=\"\"/>")
+        #expect(String(decoding: try element.encode(), as: UTF8.self) == "<a xmlns=\"\"/>")
     }
 
     @Test

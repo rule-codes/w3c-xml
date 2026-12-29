@@ -58,7 +58,7 @@ extension W3C.XML.Parse.Name {
         }
 
         input.seek(to: start)
-        return W3C.XML.Name(input.xmlString(ofNext: length))
+        return W3C.XML.Name(unchecked: input.xmlString(ofNext: length))
     }
 
     @inlinable

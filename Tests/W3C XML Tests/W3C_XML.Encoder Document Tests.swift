@@ -10,7 +10,7 @@ extension `W3C.XML.Encoder Tests` {
             declaration: W3C.XML.Declaration(encoding: "utf-8", standalone: true),
             doctype: W3C.XML.Doctype(name: "p:r", publicID: "-//P", systemID: "r.dtd", internalSubset: "<!ENTITY e 'x'>"),
             root: W3C.XML.Element(
-                name: W3C.XML.Name(local: "r", prefix: "p"),
+                name: "p:r",
                 attributes: [W3C.XML.Attribute(name: "a", value: "<&\"'>\t\n\r")],
                 content: [
                     .element(W3C.XML.Element(name: "c", content: [.element(W3C.XML.Element(name: "d"))])),
@@ -23,9 +23,9 @@ extension `W3C.XML.Encoder Tests` {
         )
 
         @Test
-        func `writes every part of a document without a line between`() {
+        func `writes every part of a document without a line between`() throws {
             #expect(
-                String(decoding: Self.document.encode(), as: UTF8.self)
+                String(decoding: try Self.document.encode(), as: UTF8.self)
                     == """
                     <?xml version="1.0" encoding="utf-8" standalone="yes"?>\
                     <!DOCTYPE p:r PUBLIC "-//P" "r.dtd" [<!ENTITY e 'x'>]>\
@@ -38,10 +38,10 @@ extension `W3C.XML.Encoder Tests` {
         }
 
         @Test
-        func `writes each part on its own line, indented by its depth`() {
+        func `writes each part on its own line, indented by its depth`() throws {
             let options = W3C.XML.Options(prettyPrint: true, indent: "\t", escapeApostrophe: true, emptyElementForm: .startAndEndTags)
             #expect(
-                String(decoding: Self.document.encode(options: options), as: UTF8.self)
+                String(decoding: try Self.document.encode(options: options), as: UTF8.self)
                     == """
                     <?xml version="1.0" encoding="utf-8" standalone="yes"?>
                     <!DOCTYPE p:r PUBLIC "-//P" "r.dtd" [<!ENTITY e 'x'>]>
@@ -60,18 +60,18 @@ extension `W3C.XML.Encoder Tests` {
         }
 
         @Test
-        func `leaves out the declaration when it is not wanted, and writes a system identifier alone`() {
+        func `leaves out the declaration when it is not wanted, and writes a system identifier alone`() throws {
             let document = W3C.XML.Document(
                 declaration: W3C.XML.Declaration(standalone: false),
                 doctype: W3C.XML.Doctype(name: "r", systemID: "r.dtd"),
                 root: W3C.XML.Element(name: "r")
             )
             #expect(
-                String(decoding: document.encode(), as: UTF8.self)
+                String(decoding: try document.encode(), as: UTF8.self)
                     == "<?xml version=\"1.0\" standalone=\"no\"?><!DOCTYPE r SYSTEM \"r.dtd\"><r/>"
             )
             #expect(
-                String(decoding: document.encode(options: W3C.XML.Options(includeDeclaration: false)), as: UTF8.self)
+                String(decoding: try document.encode(options: W3C.XML.Options(includeDeclaration: false)), as: UTF8.self)
                     == "<!DOCTYPE r SYSTEM \"r.dtd\"><r/>"
             )
         }

@@ -22,7 +22,7 @@ extension W3C.XML.Attribute.Declarations {
             tokenized.insert(name)
         }
         if let value {
-            defaults.append(normalized(W3C.XML.Attribute(name: name, value: value)))
+            defaults.append(normalized(W3C.XML.Attribute(name: W3C.XML.Name(unchecked: name), value: value)))
         }
     }
 

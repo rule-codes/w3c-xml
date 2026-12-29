@@ -23,7 +23,7 @@ extension W3C.XML.Encoder {
     package mutating func encode<Buffer: RangeReplaceableCollection>(
         _ document: W3C.XML.Document,
         into buffer: inout Buffer
-    ) where Buffer.Element == UInt8 {
+    ) throws(W3C.XML.Encode.Error) where Buffer.Element == UInt8 {
 
         if options.includeDeclaration, let decl = document.declaration {
             encodeDeclaration(decl, into: &buffer)
@@ -33,26 +33,28 @@ extension W3C.XML.Encoder {
         }
 
         if let doctype = document.doctype {
-            encodeDoctype(doctype, into: &buffer)
+            try encodeDoctype(doctype, into: &buffer)
             if options.prettyPrint {
                 buffer.append(ASCII.Code.lf.byte.underlying)
             }
         }
 
         for content in document.prologue {
-            encodeContent(content, into: &buffer)
+            try Self.validate(outsideRoot: content)
+            try encodeContent(content, into: &buffer)
             if options.prettyPrint {
                 buffer.append(ASCII.Code.lf.byte.underlying)
             }
         }
 
-        encodeElement(document.root, into: &buffer)
+        try encodeElement(document.root, into: &buffer)
 
         for content in document.epilogue {
+            try Self.validate(outsideRoot: content)
             if options.prettyPrint {
                 buffer.append(ASCII.Code.lf.byte.underlying)
             }
-            encodeContent(content, into: &buffer)
+            try encodeContent(content, into: &buffer)
         }
     }
 
@@ -89,7 +91,8 @@ extension W3C.XML.Encoder {
     package mutating func encodeDoctype<Buffer: RangeReplaceableCollection>(
         _ doctype: W3C.XML.Doctype,
         into buffer: inout Buffer
-    ) where Buffer.Element == UInt8 {
+    ) throws(W3C.XML.Encode.Error) where Buffer.Element == UInt8 {
+        try Self.validate(doctype)
         buffer.append(contentsOf: "<!DOCTYPE ".utf8)
         buffer.append(contentsOf: doctype.name.utf8)
 
@@ -118,23 +121,15 @@ extension W3C.XML.Encoder {
     package mutating func encodeInstruction<Buffer: RangeReplaceableCollection>(
         _ instruction: W3C.XML.Instruction,
         into buffer: inout Buffer
-    ) where Buffer.Element == UInt8 {
+    ) throws(W3C.XML.Encode.Error) where Buffer.Element == UInt8 {
+        try Self.validate(instruction)
         buffer.append(ASCII.Code.lessThanSign.byte.underlying)
         buffer.append(ASCII.Code.questionMark.byte.underlying)
         buffer.append(contentsOf: instruction.target.utf8)
 
         if let data = instruction.data {
             buffer.append(ASCII.Code.sp.byte.underlying)
-            var previous: UInt8?
-            for byte in data.utf8 {
-                if byte == ASCII.Code.greaterThanSign.byte.underlying,
-                    previous == ASCII.Code.questionMark.byte.underlying
-                {
-                    buffer.append(ASCII.Code.sp.byte.underlying)
-                }
-                buffer.append(byte)
-                previous = byte
-            }
+            buffer.append(contentsOf: data.utf8)
         }
 
         buffer.append(ASCII.Code.questionMark.byte.underlying)
@@ -145,7 +140,8 @@ extension W3C.XML.Encoder {
     package mutating func encodeElement<Buffer: RangeReplaceableCollection>(
         _ element: W3C.XML.Element,
         into buffer: inout Buffer
-    ) where Buffer.Element == UInt8 {
+    ) throws(W3C.XML.Encode.Error) where Buffer.Element == UInt8 {
+        try Self.validate(tagOf: element)
 
         buffer.append(ASCII.Code.lessThanSign.byte.underlying)
         appendName(element.name, into: &buffer)
@@ -160,7 +156,7 @@ extension W3C.XML.Encoder {
             }
             buffer.append(ASCII.Code.equalsSign.byte.underlying)
             buffer.append(ASCII.Code.quotationMark.byte.underlying)
-            encodeAttributeValue(ns.uri?.value ?? "", into: &buffer)
+            try encodeAttributeValue(ns.uri?.value ?? "", into: &buffer)
             buffer.append(ASCII.Code.quotationMark.byte.underlying)
         }
 
@@ -169,7 +165,7 @@ extension W3C.XML.Encoder {
             appendName(attr.name, into: &buffer)
             buffer.append(ASCII.Code.equalsSign.byte.underlying)
             buffer.append(ASCII.Code.quotationMark.byte.underlying)
-            encodeAttributeValue(attr.value, into: &buffer)
+            try encodeAttributeValue(attr.value, into: &buffer)
             buffer.append(ASCII.Code.quotationMark.byte.underlying)
         }
 
@@ -189,7 +185,7 @@ extension W3C.XML.Encoder {
                     buffer.append(ASCII.Code.lf.byte.underlying)
                     appendIndent(into: &buffer)
                 }
-                encodeContent(content, into: &buffer)
+                try encodeContent(content, into: &buffer)
             }
 
             depth -= 1
@@ -210,22 +206,22 @@ extension W3C.XML.Encoder {
     package mutating func encodeContent<Buffer: RangeReplaceableCollection>(
         _ content: W3C.XML.Content,
         into buffer: inout Buffer
-    ) where Buffer.Element == UInt8 {
+    ) throws(W3C.XML.Encode.Error) where Buffer.Element == UInt8 {
         switch content {
         case .element(let element):
-            encodeElement(element, into: &buffer)
+            try encodeElement(element, into: &buffer)
 
         case .text(let text):
-            encodeText(text, into: &buffer)
+            try encodeText(text, into: &buffer)
 
         case .cdata(let text):
-            encodeCDATA(text, into: &buffer)
+            try encodeCDATA(text, into: &buffer)
 
         case .comment(let text):
-            encodeComment(text, into: &buffer)
+            try encodeComment(text, into: &buffer)
 
         case .instruction(let pi):
-            encodeInstruction(pi, into: &buffer)
+            try encodeInstruction(pi, into: &buffer)
         }
     }
 
@@ -233,7 +229,8 @@ extension W3C.XML.Encoder {
     package mutating func encodeCDATA<Buffer: RangeReplaceableCollection>(
         _ text: String,
         into buffer: inout Buffer
-    ) where Buffer.Element == UInt8 {
+    ) throws(W3C.XML.Encode.Error) where Buffer.Element == UInt8 {
+        try Self.validate(cdata: text)
         buffer.append(contentsOf: "<![CDATA[".utf8)
         var last: (UInt8?, UInt8?) = (nil, nil)
         for byte in text.utf8 {
@@ -253,19 +250,10 @@ extension W3C.XML.Encoder {
     package mutating func encodeComment<Buffer: RangeReplaceableCollection>(
         _ text: String,
         into buffer: inout Buffer
-    ) where Buffer.Element == UInt8 {
+    ) throws(W3C.XML.Encode.Error) where Buffer.Element == UInt8 {
+        try Self.validate(comment: text)
         buffer.append(contentsOf: "<!--".utf8)
-        var previous: UInt8?
-        for byte in text.utf8 {
-            if byte == ASCII.Code.hyphen.byte.underlying, previous == ASCII.Code.hyphen.byte.underlying {
-                buffer.append(ASCII.Code.sp.byte.underlying)
-            }
-            buffer.append(byte)
-            previous = byte
-        }
-        if previous == ASCII.Code.hyphen.byte.underlying {
-            buffer.append(ASCII.Code.sp.byte.underlying)
-        }
+        buffer.append(contentsOf: text.utf8)
         buffer.append(contentsOf: "-->".utf8)
     }
 
@@ -273,7 +261,8 @@ extension W3C.XML.Encoder {
     package mutating func encodeText<Buffer: RangeReplaceableCollection>(
         _ text: String,
         into buffer: inout Buffer
-    ) where Buffer.Element == UInt8 {
+    ) throws(W3C.XML.Encode.Error) where Buffer.Element == UInt8 {
+        try Self.validate(characters: text)
         for byte in text.utf8 {
             switch byte {
             case UInt8.ascii.lessThanSign:
@@ -304,7 +293,8 @@ extension W3C.XML.Encoder {
     package mutating func encodeAttributeValue<Buffer: RangeReplaceableCollection>(
         _ value: String,
         into buffer: inout Buffer
-    ) where Buffer.Element == UInt8 {
+    ) throws(W3C.XML.Encode.Error) where Buffer.Element == UInt8 {
+        try Self.validate(characters: value)
         for byte in value.utf8 {
             switch byte {
             case UInt8.ascii.lessThanSign:

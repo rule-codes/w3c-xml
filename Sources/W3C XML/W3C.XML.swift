@@ -74,6 +74,11 @@ extension W3C.XML {
         return v == 0x09 || v == 0x0A || v == 0x0D || (v >= 0x20 && v <= 0xD7FF)
             || (v >= 0xE000 && v <= 0xFFFD) || (v >= 0x10000 && v <= 0x10FFFF)
     }
+
+    @inlinable
+    public static func refused(in text: String) -> Unicode.Scalar? {
+        text.unicodeScalars.first { !isChar($0) }
+    }
 }
 
 extension W3C.XML {

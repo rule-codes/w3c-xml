@@ -284,23 +284,23 @@ extension `W3C.XML.Encoder Tests` {
     @Suite
     struct Test {
         @Test
-        func `Encode empty element`() {
+        func `Encode empty element`() throws {
             let element = W3C.XML.Element(name: "root")
-            let output = String(decoding: element.encode(), as: UTF8.self)
+            let output = String(decoding: try element.encode(), as: UTF8.self)
             #expect(output == "<root/>")
         }
 
         @Test
-        func `Encode element with text`() {
+        func `Encode element with text`() throws {
             let element = W3C.XML.Element(name: "root", content: [.text("Hello")])
-            let output = String(decoding: element.encode(), as: UTF8.self)
+            let output = String(decoding: try element.encode(), as: UTF8.self)
             #expect(output == "<root>Hello</root>")
         }
 
         @Test
-        func `Encode escapes text entities`() {
+        func `Encode escapes text entities`() throws {
             let element = W3C.XML.Element(name: "root", content: [.text("<>&")])
-            let output = String(decoding: element.encode(), as: UTF8.self)
+            let output = String(decoding: try element.encode(), as: UTF8.self)
             #expect(output == "<root>&lt;&gt;&amp;</root>")
         }
 
@@ -310,54 +310,54 @@ extension `W3C.XML.Encoder Tests` {
                 name: "root",
                 attributes: [W3C.XML.Attribute(name: "a", value: "<&\"")]
             )
-            let output = String(decoding: element.encode(), as: UTF8.self)
+            let output = String(decoding: try element.encode(), as: UTF8.self)
             #expect(output.contains("&lt;"))
             #expect(output.contains("&amp;"))
             #expect(output.contains("&quot;"))
         }
 
         @Test
-        func `Encode CDATA section`() {
+        func `Encode CDATA section`() throws {
             let element = W3C.XML.Element(name: "root", content: [.cdata("<script>")])
-            let output = String(decoding: element.encode(), as: UTF8.self)
+            let output = String(decoding: try element.encode(), as: UTF8.self)
             #expect(output == "<root><![CDATA[<script>]]></root>")
         }
 
         @Test
-        func `Encode comment`() {
+        func `Encode comment`() throws {
             let element = W3C.XML.Element(name: "root", content: [.comment("note")])
-            let output = String(decoding: element.encode(), as: UTF8.self)
+            let output = String(decoding: try element.encode(), as: UTF8.self)
             #expect(output == "<root><!--note--></root>")
         }
 
         @Test
-        func `Encode namespace declaration`() {
+        func `Encode namespace declaration`() throws {
             let element = W3C.XML.Element(
                 name: "root",
                 namespaces: [W3C.XML.Namespace(prefix: nil, uri: "http://example.com")]
             )
-            let output = String(decoding: element.encode(), as: UTF8.self)
+            let output = String(decoding: try element.encode(), as: UTF8.self)
             #expect(output.contains("xmlns=\"http://example.com\""))
         }
 
         @Test
-        func `Encode prefixed namespace`() {
+        func `Encode prefixed namespace`() throws {
             let element = W3C.XML.Element(
                 name: "root",
                 namespaces: [W3C.XML.Namespace(prefix: "ex", uri: "http://example.com")]
             )
-            let output = String(decoding: element.encode(), as: UTF8.self)
+            let output = String(decoding: try element.encode(), as: UTF8.self)
             #expect(output.contains("xmlns:ex=\"http://example.com\""))
         }
 
         @Test
-        func `Encode pretty print`() {
+        func `Encode pretty print`() throws {
             let element = W3C.XML.Element(
                 name: "root",
                 content: [.element(W3C.XML.Element(name: "child"))]
             )
             let output = String(
-                decoding: element.encode(options: .init(prettyPrint: true)),
+                decoding: try element.encode(options: .init(prettyPrint: true)),
                 as: UTF8.self
             )
             #expect(output.contains("\n"))
@@ -365,19 +365,19 @@ extension `W3C.XML.Encoder Tests` {
         }
 
         @Test
-        func `Encode processing instruction`() {
+        func `Encode processing instruction`() throws {
             let element = W3C.XML.Element(
                 name: "root",
                 content: [.instruction(W3C.XML.Instruction(target: "php", data: "echo 1"))]
             )
-            let output = String(decoding: element.encode(), as: UTF8.self)
+            let output = String(decoding: try element.encode(), as: UTF8.self)
             #expect(output.contains("<?php echo 1?>"))
         }
 
         @Test
-        func `Encode Unicode content`() {
+        func `Encode Unicode content`() throws {
             let element = W3C.XML.Element(name: "root", content: [.text("日本語 🎉")])
-            let output = String(decoding: element.encode(), as: UTF8.self)
+            let output = String(decoding: try element.encode(), as: UTF8.self)
             #expect(output.contains("日本語 🎉"))
         }
     }
@@ -700,7 +700,7 @@ extension `Parser Tests` {
         func `Round-trip simple document`() throws {
             let original = "<root/>"
             let doc = try W3C.XML.Document(original)
-            let bytes = doc.root.encode()
+            let bytes = try doc.root.encode()
             let output = String(decoding: bytes, as: UTF8.self)
             #expect(output == original)
         }
@@ -717,7 +717,7 @@ extension `Parser Tests` {
                 """
             )
 
-            let bytes = original.encode()
+            let bytes = try original.encode()
             let reparsed = try W3C.XML.Document(bytes)
 
             #expect(reparsed.declaration?.version == .v1_0)
@@ -728,7 +728,7 @@ extension `Parser Tests` {
         @Test
         func `Round-trip preserves entities`() throws {
             let doc = try W3C.XML.Document("<root>&lt;&gt;&amp;</root>")
-            let bytes = doc.root.encode()
+            let bytes = try doc.root.encode()
             let reparsed = try W3C.XML.Document(bytes)
             #expect(reparsed.root.textContent == "<>&")
         }
@@ -736,7 +736,7 @@ extension `Parser Tests` {
         @Test
         func `Round-trip preserves CDATA`() throws {
             let doc = try W3C.XML.Document("<root><![CDATA[<script>]]></root>")
-            let bytes = doc.root.encode()
+            let bytes = try doc.root.encode()
             let output = String(decoding: bytes, as: UTF8.self)
             #expect(output.contains("<![CDATA["))
         }
@@ -744,7 +744,7 @@ extension `Parser Tests` {
         @Test
         func `Round-trip preserves namespaces`() throws {
             let doc = try W3C.XML.Document(#"<root xmlns="http://example.com" xmlns:ex="http://ex.com"/>"#)
-            let bytes = doc.root.encode()
+            let bytes = try doc.root.encode()
             let output = String(decoding: bytes, as: UTF8.self)
             #expect(output.contains("xmlns=\"http://example.com\""))
             #expect(output.contains("xmlns:ex=\"http://ex.com\""))

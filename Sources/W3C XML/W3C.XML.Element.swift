@@ -25,19 +25,6 @@ extension W3C.XML {
             self.content = content
             self.namespaces = namespaces
         }
-
-        @inlinable
-        public init(
-            name: String,
-            attributes: [Attribute] = [],
-            content: [Content] = [],
-            namespaces: [Namespace] = []
-        ) {
-            self.name = Name(name)
-            self.attributes = attributes
-            self.content = content
-            self.namespaces = namespaces
-        }
     }
 }
 
