@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 import W3C_XML
@@ -74,6 +75,25 @@ extension `W3C.XML.Encoder Tests` {
                 String(decoding: try document.encode(options: W3C.XML.Options(includeDeclaration: false)), as: UTF8.self)
                     == "<!DOCTYPE r SYSTEM \"r.dtd\"><r/>"
             )
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `writes 512 nested elements on a thread with a 512 KB stack`() {
+            let finished = DispatchSemaphore(value: 0)
+            let thread = Thread {
+                var element = W3C.XML.Element(name: "a")
+                for _ in 1..<512 {
+                    element = W3C.XML.Element(name: "a", content: [.element(element)])
+                }
+                #expect(throws: Never.self) {
+                    let written = try W3C.XML.Document(root: element).encode(options: W3C.XML.Options(includeDeclaration: false))
+                    #expect(written.count == 511 * "<a></a>".utf8.count + "<a/>".utf8.count)
+                }
+                finished.signal()
+            }
+            thread.stackSize = 512 * 1024
+            thread.start()
+            finished.wait()
         }
     }
 }
