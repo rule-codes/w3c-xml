@@ -51,3 +51,6 @@ extension W3C.XML.Parse.Comment {
         }
     }
 }
+
+extension W3C.XML.Parse.Comment: Swift.Equatable where Input: Swift.Equatable {}
+extension W3C.XML.Parse.Comment: Swift.Hashable where Input: Swift.Hashable {}

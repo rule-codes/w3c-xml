@@ -146,3 +146,6 @@ extension W3C.XML.Parse.XMLDeclaration {
             && letters.allSatisfy { W3C.XML.isASCIINameChar($0) && $0 != ASCII.Code.colon.byte }
     }
 }
+
+extension W3C.XML.Parse.XMLDeclaration: Swift.Equatable where Input: Swift.Equatable {}
+extension W3C.XML.Parse.XMLDeclaration: Swift.Hashable where Input: Swift.Hashable {}

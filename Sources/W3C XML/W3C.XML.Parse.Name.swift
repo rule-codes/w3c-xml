@@ -115,3 +115,6 @@ extension W3C.XML.Parse.Name {
         return scalar
     }
 }
+
+extension W3C.XML.Parse.Name: Swift.Equatable where Input: Swift.Equatable {}
+extension W3C.XML.Parse.Name: Swift.Hashable where Input: Swift.Hashable {}

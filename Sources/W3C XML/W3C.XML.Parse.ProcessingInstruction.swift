@@ -73,3 +73,6 @@ extension W3C.XML.Parse.ProcessingInstruction {
         return W3C.XML.Instruction(target: target.qualified, data: nil)
     }
 }
+
+extension W3C.XML.Parse.ProcessingInstruction: Swift.Equatable where Input: Swift.Equatable {}
+extension W3C.XML.Parse.ProcessingInstruction: Swift.Hashable where Input: Swift.Hashable {}

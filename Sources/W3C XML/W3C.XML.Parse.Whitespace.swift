@@ -26,3 +26,6 @@ extension W3C.XML.Parse.Whitespace {
         }
     }
 }
+
+extension W3C.XML.Parse.Whitespace: Swift.Equatable where Input: Swift.Equatable {}
+extension W3C.XML.Parse.Whitespace: Swift.Hashable where Input: Swift.Hashable {}

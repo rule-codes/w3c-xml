@@ -116,3 +116,6 @@ extension W3C.XML.Parse.Reference {
         }
     }
 }
+
+extension W3C.XML.Parse.Reference: Swift.Equatable where Input: Swift.Equatable {}
+extension W3C.XML.Parse.Reference: Swift.Hashable where Input: Swift.Hashable {}

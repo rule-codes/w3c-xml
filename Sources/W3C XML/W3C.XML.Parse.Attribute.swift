@@ -69,3 +69,6 @@ extension W3C.XML.Parse.Attribute {
         throw .unexpectedEndOfInput(expected: String(UnicodeScalar(quote.bitPattern)))
     }
 }
+
+extension W3C.XML.Parse.Attribute: Swift.Equatable where Input: Swift.Equatable {}
+extension W3C.XML.Parse.Attribute: Swift.Hashable where Input: Swift.Hashable {}

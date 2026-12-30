@@ -49,3 +49,6 @@ extension W3C.XML.Parse.CharData {
         return text.finish()
     }
 }
+
+extension W3C.XML.Parse.CharData: Swift.Equatable where Input: Swift.Equatable {}
+extension W3C.XML.Parse.CharData: Swift.Hashable where Input: Swift.Hashable {}

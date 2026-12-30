@@ -37,3 +37,6 @@ extension W3C.XML.Parse.TextContent {
         return String(decoding: bytes, as: UTF8.self)
     }
 }
+
+extension W3C.XML.Parse.TextContent: Swift.Equatable where Input: Swift.Equatable {}
+extension W3C.XML.Parse.TextContent: Swift.Hashable where Input: Swift.Hashable {}

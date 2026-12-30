@@ -164,3 +164,6 @@ extension W3C.XML.Parse.Doctype {
         return String(decoding: bytes, as: UTF8.self)
     }
 }
+
+extension W3C.XML.Parse.Doctype: Swift.Equatable where Input: Swift.Equatable {}
+extension W3C.XML.Parse.Doctype: Swift.Hashable where Input: Swift.Hashable {}

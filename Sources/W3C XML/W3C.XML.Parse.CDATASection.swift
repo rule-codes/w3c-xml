@@ -35,3 +35,6 @@ extension W3C.XML.Parse.CDATASection {
         }
     }
 }
+
+extension W3C.XML.Parse.CDATASection: Swift.Equatable where Input: Swift.Equatable {}
+extension W3C.XML.Parse.CDATASection: Swift.Hashable where Input: Swift.Hashable {}
