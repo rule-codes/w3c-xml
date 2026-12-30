@@ -99,13 +99,11 @@ extension W3C.XML.Encoder {
         if let publicID = doctype.publicID, let systemID = doctype.systemID {
             buffer.append(contentsOf: " PUBLIC \"".utf8)
             buffer.append(contentsOf: publicID.utf8)
-            buffer.append(contentsOf: "\" \"".utf8)
-            buffer.append(contentsOf: systemID.utf8)
-            buffer.append(ASCII.Code.quotationMark.byte.underlying)
+            buffer.append(contentsOf: "\" ".utf8)
+            appendSystemID(systemID, into: &buffer)
         } else if let systemID = doctype.systemID {
-            buffer.append(contentsOf: " SYSTEM \"".utf8)
-            buffer.append(contentsOf: systemID.utf8)
-            buffer.append(ASCII.Code.quotationMark.byte.underlying)
+            buffer.append(contentsOf: " SYSTEM ".utf8)
+            appendSystemID(systemID, into: &buffer)
         }
 
         if let internalSubset = doctype.internalSubset {
@@ -352,6 +350,18 @@ extension W3C.XML.Encoder {
                 buffer.append(byte)
             }
         }
+    }
+
+    @inlinable
+    package func appendSystemID<Buffer: RangeReplaceableCollection>(
+        _ systemID: String,
+        into buffer: inout Buffer
+    ) where Buffer.Element == UInt8 {
+        let isQuoting = systemID.utf8.contains(ASCII.Code.quotationMark.byte.underlying)
+        let quote = isQuoting ? ASCII.Code.apostrophe.byte.underlying : ASCII.Code.quotationMark.byte.underlying
+        buffer.append(quote)
+        buffer.append(contentsOf: systemID.utf8)
+        buffer.append(quote)
     }
 
     @inlinable

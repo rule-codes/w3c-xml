@@ -57,6 +57,7 @@ struct `W3C.XML.Reader Tests` {
         "<![CDATA[x]]><r/>",
         "<!DOCTYPE r><!DOCTYPE r><r/>",
         "<!DOCTYPE r [<!BAD>]><r/>",
+        "<!DOCTYPE r [;]>?<r/>",
         "<!DOCTYPE r [<!ENTITY a \"&a;\">]><r>&a;</r>",
         "<!DOCTYPE r [<!ENTITY a SYSTEM \"a\">]>\n<r>&a;</r>",
         "<!DOCTYPE r [<!ENTITY a \"<b>\">]><r>x &a;</r>",

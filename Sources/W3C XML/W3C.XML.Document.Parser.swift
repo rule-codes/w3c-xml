@@ -79,7 +79,8 @@ extension W3C.XML.Document.Parser: Parsing {
         }
 
         var doctype: W3C.XML.Doctype?
-        var subset: (start: Input, rest: Input)?
+        var declarations = W3C.XML.Entity.Declarations()
+        declarations.namespaces = namespaces
         var prologue: [W3C.XML.Content] = []
         while true {
             W3C.XML.Parse.Whitespace<ArraySlice<Byte>>().parse(&markup)
@@ -99,10 +100,19 @@ extension W3C.XML.Document.Parser: Parsing {
                 prologue.append(.comment(try W3C.XML.Parse.Comment<ArraySlice<Byte>>().parse(locating: &markup)))
             } else if next == ASCII.Code.exclamationPoint.byte, third == ASCII.Code.D.byte {
                 guard doctype == nil else { throw W3C.XML.Parse.Fault(reason: .expected("one DOCTYPE"), offset: markup.startIndex) }
+                var subset: (start: Input, rest: Input)?
                 do throws(W3C.XML.Parse.Error.Reason) {
                     doctype = try W3C.XML.Parse.Doctype<ArraySlice<Byte>>().parse(&markup, subset: &subset)
                 } catch {
                     throw W3C.XML.Parse.Fault(reason: error, offset: markup.startIndex)
+                }
+                if let subset {
+                    try declarations.read(
+                        subset.start.dropLast(subset.rest.count),
+                        isStandalone: declaration?.standalone == true,
+                        limits: limits,
+                        depth: levels
+                    )
                 }
             } else if next == ASCII.Code.exclamationPoint.byte {
                 throw W3C.XML.Parse.Fault(reason: .expected("comment or DOCTYPE"), offset: markup.startIndex)
@@ -111,31 +121,21 @@ extension W3C.XML.Document.Parser: Parsing {
             }
         }
 
-        var declarations = W3C.XML.Entity.Declarations()
-        declarations.namespaces = namespaces
-        if let subset {
-            try declarations.read(
-                subset.start.dropLast(subset.rest.count),
-                isStandalone: declaration?.standalone == true,
+        if !declarations.isEmpty {
+            var expansion = W3C.XML.Entity.Expansion(
+                declarations: declarations,
                 limits: limits,
                 depth: levels
             )
-            if !declarations.isEmpty {
-                var expansion = W3C.XML.Entity.Expansion(
-                    declarations: declarations,
-                    limits: limits,
-                    depth: levels
-                )
-                let expanded: [Byte]
-                do throws(W3C.XML.Parse.Error.Reason) {
-                    expanded = try expansion.markup(markup)
-                } catch {
-                    throw W3C.XML.Parse.Fault(reason: error, offset: expansion.reference)
-                }
-                source.expand(markup, expansion.inclusions)
-                markup = ArraySlice(expanded)
-                declarations.expandedBytes = expansion.expandedBytes
+            let expanded: [Byte]
+            do throws(W3C.XML.Parse.Error.Reason) {
+                expanded = try expansion.markup(markup)
+            } catch {
+                throw W3C.XML.Parse.Fault(reason: error, offset: expansion.reference)
             }
+            source.expand(markup, expansion.inclusions)
+            markup = ArraySlice(expanded)
+            declarations.expandedBytes = expansion.expandedBytes
         }
 
         let root = try W3C.XML.Parse.element(&markup, depth: levels, declarations: declarations, limits: limits, namespaces: namespaces)

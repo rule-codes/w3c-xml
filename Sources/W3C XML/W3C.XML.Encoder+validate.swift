@@ -53,16 +53,34 @@ extension W3C.XML.Encoder {
     @usableFromInline
     static func validate(_ doctype: W3C.XML.Doctype) throws(W3C.XML.Encode.Error) {
         guard isName(doctype.name) else { throw .doctype(doctype) }
+        for text in [doctype.publicID, doctype.systemID, doctype.internalSubset] {
+            guard text?.utf8.contains(UInt8(ascii: "\r")) != true else { throw .doctype(doctype) }
+        }
         if let publicID = doctype.publicID {
+            guard doctype.systemID != nil else { throw .doctype(doctype) }
             guard publicID.utf8.allSatisfy({ W3C.XML.isPublicIdentifierChar(Byte(bitPattern: $0)) }) else {
                 throw .doctype(doctype)
             }
         }
         if let systemID = doctype.systemID {
             try validate(characters: systemID)
-            guard !systemID.utf8.contains(UInt8(ascii: "\"")) else { throw .doctype(doctype) }
+            let hasBothQuotes = systemID.utf8.contains(UInt8(ascii: "\"")) && systemID.utf8.contains(UInt8(ascii: "'"))
+            guard !hasBothQuotes else { throw .doctype(doctype) }
         }
-        if let subset = doctype.internalSubset { try validate(characters: subset) }
+        if let subset = doctype.internalSubset {
+            try validate(characters: subset)
+            guard isSubset(subset) else { throw .doctype(doctype) }
+        }
+    }
+
+    private static func isSubset(_ text: String) -> Bool {
+        var input = ArraySlice([Byte](utf8: "<!DOCTYPE a [\(text)]>"))
+        do throws(W3C.XML.Parse.Error.Reason) {
+            let doctype = try W3C.XML.Parse.Doctype<ArraySlice<Byte>>().parse(&input)
+            return input.isEmpty && doctype.internalSubset == text
+        } catch {
+            return false
+        }
     }
 
     @usableFromInline

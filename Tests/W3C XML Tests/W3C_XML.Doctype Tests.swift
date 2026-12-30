@@ -27,10 +27,27 @@ struct `W3C.XML.Doctype Tests` {
         W3C.XML.Doctype(name: "a", publicID: "p", systemID: "s"),
         W3C.XML.Doctype(name: "a", systemID: "s"),
         W3C.XML.Doctype(name: "a", internalSubset: "<!ENTITY e \"v\">"),
+        W3C.XML.Doctype(name: "a", systemID: "s\">.dtd"),
+        W3C.XML.Doctype(name: "a", publicID: "it's", systemID: "\"s\"", internalSubset: "<!ENTITY e ']>'>"),
     ])
     func `an encoded document type reads back as it was`(doctype: W3C.XML.Doctype) throws {
         let document = W3C.XML.Document(doctype: doctype, root: W3C.XML.Element(name: "a"))
         #expect(try W3C.XML.Document(document.encode()).doctype == doctype)
+    }
+
+    @Test(arguments: [
+        W3C.XML.Doctype(name: "a", publicID: "p"),
+        W3C.XML.Doctype(name: "a", systemID: "\"'"),
+        W3C.XML.Doctype(name: "a", systemID: "\r"),
+        W3C.XML.Doctype(name: "a", publicID: "\r", systemID: "s"),
+        W3C.XML.Doctype(name: "a", internalSubset: "\r"),
+        W3C.XML.Doctype(name: "a", internalSubset: "]><evil/><!--"),
+        W3C.XML.Doctype(name: "a", internalSubset: "]><!DOCTYPE b ["),
+        W3C.XML.Doctype(name: "a", internalSubset: "<!ENTITY e 'v>"),
+    ])
+    func `a document type that would not read back is not written`(doctype: W3C.XML.Doctype) {
+        let document = W3C.XML.Document(doctype: doctype, root: W3C.XML.Element(name: "a"))
+        #expect(throws: W3C.XML.Encode.Error.doctype(doctype)) { try document.encode() }
     }
 
     @Test

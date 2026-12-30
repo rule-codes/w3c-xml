@@ -1,0 +1,1 @@
+<?xml version="1.0" standalone="no"?><!DOCTYPE r [<!ENTITY % p "<!ENTITY e 'z'>">%p;<!ATTLIST r a CDATA "d">]><r>&e;</r>
