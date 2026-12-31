@@ -15,7 +15,7 @@ let package = Package(
         .library(name: "W3C XML", targets: ["W3C XML"])
     ],
     dependencies: [
-        .package(url: "https://github.com/rule-codes/w3c", branch: "main"),
+        .package(url: "https://github.com/rule-codes/w3c-publications", branch: "main"),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/cursor", branch: "main", traits: ["Collection"]),
         .package(
@@ -43,7 +43,7 @@ let package = Package(
         .target(
             name: "W3C XML",
             dependencies: [
-                .product(name: "W3C", package: "w3c"),
+                .product(name: "W3C", package: "w3c-publications"),
                 .product(name: "Parser", package: "parser"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "IETF RFC 3987", package: "ietf-rfc-3987"),
