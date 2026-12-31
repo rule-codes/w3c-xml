@@ -1,4 +1,5 @@
 import Fuzz_Support
+import Memory_Peak_Test_Support
 import W3C_XML
 
 /// Reads a document as a tree, within a fixed multiple of the size of the input and of what its entities may stand
@@ -10,7 +11,7 @@ public func fuzz(_ data: UnsafePointer<UInt8>?, _ size: Int) -> CInt {
     limits.expandedBytes = 4_096
     let document: W3C.XML.Document
     do throws(W3C.XML.Parse.Error) {
-        document = try Memory.within((16_384 + limits.expandedBytes + bytes.count) * 256) { () throws(W3C.XML.Parse.Error) in
+        document = try Memory.Peak.within(Cardinal(UInt((16_384 + limits.expandedBytes + bytes.count) * 256))) { () throws(W3C.XML.Parse.Error) in
             try W3C.XML.Document(bytes, limits: limits)
         }
     } catch {

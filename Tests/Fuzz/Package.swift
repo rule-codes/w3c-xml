@@ -14,18 +14,19 @@ let package = Package(
     dependencies: [
         .package(path: "../.."),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
+        .package(url: "https://github.com/rule-codes/memory", branch: "main"),
     ],
     targets: [
         .target(
             name: "Fuzz Support",
-            path: "Support",
-            swiftSettings: [.enableExperimentalFeature("Extern")]
+            path: "Support"
         )
     ] + names.map { name in
         .executableTarget(
             name: name,
             dependencies: [
                 "Fuzz Support",
+                .product(name: "Memory Peak Test Support", package: "memory"),
                 .product(name: "W3C XML", package: "w3c-xml"),
                 .product(name: "Byte", package: "byte"),
             ],

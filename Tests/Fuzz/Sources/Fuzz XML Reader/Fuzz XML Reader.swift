@@ -1,5 +1,6 @@
 import Byte
 import Fuzz_Support
+import Memory_Peak_Test_Support
 import W3C_XML
 
 /// What a reader gives for a document.
@@ -82,8 +83,8 @@ public func fuzz(_ data: UnsafePointer<UInt8>?, _ size: Int) -> CInt {
     var limits = W3C.XML.Entity.Limits()
     limits.expandedBytes = 4_096
     let bound = (16_384 + limits.expandedBytes + bytes.count) * 256
-    let whole = Memory.within(bound) { Reading(bytes, piece: max(bytes.count, 1), limits: limits) }
-    let pieces = Memory.within(bound) { Reading(bytes, piece: Int(first % 32) + 1, limits: limits) }
+    let whole = Memory.Peak.within(Cardinal(UInt(bound))) { Reading(bytes, piece: max(bytes.count, 1), limits: limits) }
+    let pieces = Memory.Peak.within(Cardinal(UInt(bound))) { Reading(bytes, piece: Int(first % 32) + 1, limits: limits) }
     require(pieces == whole, "bytes in pieces are read as something else: \(pieces) and \(whole)")
 
     let tree = Reading(tree: bytes, limits: limits)
