@@ -1,38 +1,38 @@
 [
   {
     "place": "Sources/W3C XML/Input+Bridging.swift xmlString unseen",
-    "digest": "9a2b91549d8ea44d-e1b53bb287a1f072",
+    "digest": "ff53f2e3a9371e57-201fed8a9f86a3d0",
     "claim": "safe",
     "reason": "The initializer stops for a negative capacity, for a result above the capacity, and for bytes left unwritten. Both callers hand over a count that starts at zero or more and only grows: length in Parse.Name.parse and count in XMLDeclaration.parseQuotedValue. The loop adds one to written only after it wrote buffer[written], and only while written < buffer.count.",
-    "writer": 9664
+    "writer": 11715
   },
   {
     "place": "Sources/W3C XML/Input+Bridging.swift xmlString index",
-    "digest": "4717fb6311a93d4b-e1b53bb287a1f072",
+    "digest": "96d5a91de7649741-201fed8a9f86a3d0",
     "claim": "safe",
     "reason": "The condition of the loop on the line above, written < buffer.count, keeps the index below the end, and written starts at zero and only grows by one, so it is never negative.",
-    "writer": 9664
+    "writer": 11715
   },
   {
     "place": "Sources/W3C XML/W3C.XML.Parse.Name.swift parse arithmetic",
-    "digest": "d9c010842aa17e3b-ead4b40fdb8923f0",
+    "digest": "4cd0dbe68f5e8748-504a5270b83e238e",
     "claim": "safe",
     "reason": "The line above, `_ = input.next()`, takes one byte of the input for each time one is added, so length is never more than the bytes read; an Int counts more bytes than any memory holds.",
-    "writer": 9664
+    "writer": 11715
   },
   {
     "place": "Sources/W3C XML/W3C.XML.Parse.Name.swift parse arithmetic",
-    "digest": "445a5b830bb0f6e4-ead4b40fdb8923f0",
+    "digest": "07ec2441038ee68e-504a5270b83e238e",
     "claim": "safe",
     "reason": "consumeUTF8Scalar on the lines above took as many bytes of the input as the scalar has in UTF-8, since it refuses overlong forms with `scalarValue >= least`, so length is never more than the bytes read; an Int counts more bytes than any memory holds.",
-    "writer": 9664
+    "writer": 11715
   },
   {
     "place": "Sources/W3C XML/W3C.XML.Parse.StartTagOutput.swift complete arithmetic",
-    "digest": "d09d056e7d349db0-f1000e678debaa89",
+    "digest": "53dc3c503d68290f-90bb9e0b0d909ac5",
     "claim": "safe",
     "reason": "Each attribute is counted once: append(_:) on the line above stored it, or its namespace, or threw, and contains(_:) in the loop passes over a name that is stored. The names and values counted therefore all stand in memory at the same time, and an Int counts more bytes than any memory holds.",
-    "writer": 9744
+    "writer": 11715
   },
   {
     "place": "Sources/W3C XML/W3C.XML.Entity.Declarations.swift W3C.XML.Entity.Declarations.isEmpty result",
@@ -77,32 +77,25 @@
     "writer": 9744
   },
   {
-    "place": "Sources/W3C XML/Input+Bridging.swift before range",
-    "digest": "1b0b1c42d4a2806d-5403d218cf316a3d",
-    "claim": "safe",
-    "reason": "The upper bound is the larger of index and startIndex, by the call of max in the same expression, so it is never below the lower bound, which is startIndex itself.",
-    "writer": 9744
-  },
-  {
     "place": "Sources/W3C XML/Input+Bridging.swift slice index",
-    "digest": "0d445d9fed209f9d-5403d218cf316a3d",
+    "digest": "0d445d9fed209f9d-201fed8a9f86a3d0",
     "claim": "safe",
     "reason": "The line above puts end between 0 and count, and the lower bound is the smaller of end and a number that max keeps at 0 or more, so both bounds are between 0 and count. A form that the tool can prove, with a guard and two returns, made the reader about 10% slower on plain text.",
-    "writer": 9744
+    "writer": 11715
   },
   {
     "place": "Sources/W3C XML/Input+Bridging.swift slice range",
-    "digest": "1b1fe0a23e206453-5403d218cf316a3d",
+    "digest": "1b1fe0a23e206453-201fed8a9f86a3d0",
     "claim": "safe",
     "reason": "The lower bound is the smaller of its value and end, by the outer call of min in the same expression, so it never passes the upper bound, which is end.",
-    "writer": 9744
+    "writer": 11715
   },
   {
     "place": "Sources/W3C XML/W3C.XML.Reader.Source.swift expand unseen",
-    "digest": "87d9889f78906097-d588b011277ea560",
+    "digest": "61601dc4f4419595-2f0b96b5c24cc788",
     "claim": "safe",
     "reason": "The range is the line above: the indices of a prefix of rest, and rest is a slice of the same text, by slice(from:to:), with no change of text in between. So the range lies inside text, which is all that a replacement asks.",
-    "writer": 9744
+    "writer": 11715
   },
   {
     "place": "Sources/W3C XML/W3C.XML.Encoding.swift W3C.XML.Encoding.namesEncoding comparison",
