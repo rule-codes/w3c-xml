@@ -3,7 +3,7 @@ public import W3C
 
 extension W3C.XML.Parse {
 
-    public struct Error: Swift::Error, Sendable, Hashable {
+    public struct Error: Swift::Error, Hashable {
 
         public let reason: Reason
 

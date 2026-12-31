@@ -2,7 +2,7 @@ public import W3C
 
 extension W3C.XML.Parse.Error {
 
-    public enum Reason: Swift::Error, Sendable, Hashable {
+    public enum Reason: Swift::Error, Hashable {
 
         case depthExceeded(limit: Int)
 
