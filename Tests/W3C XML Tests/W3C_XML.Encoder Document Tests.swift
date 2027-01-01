@@ -1,4 +1,5 @@
 import Foundation
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 import W3C_XML
@@ -77,7 +78,7 @@ extension `W3C.XML.Encoder Tests` {
             )
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `writes 512 nested elements on a thread with a 512 KB stack`() {
             let finished = DispatchSemaphore(value: 0)
             let thread = Thread {
