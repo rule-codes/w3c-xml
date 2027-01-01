@@ -42,13 +42,16 @@ Thumbs.db
 !/Tests/**/__Snapshots__/**
 !/Tests/**/Migrations.lock
 
-# Prose: one README.md per package, LICENSE.md, NOTICE.md and test fixtures, and
-# no other Markdown; a library tracks no DocC catalog.
+# Prose: one README.md per package, LICENSE.md and test fixtures, and no other
+# Markdown; a library tracks no DocC catalog. A package that carries someone
+# else's notice also tracks a NOTICE.md at its root, and a vendor's beside the
+# generated files.
 *.md
 !README.md
 !LICENSE.md
 !LICENSE-COMMERCIAL.md
-!NOTICE.md
+!/NOTICE.md
+!**/Generated/**/NOTICE.md
 !**/[Tt]ests/**/[Ff]ixtures/**/*.md
 
 *.pdf
