@@ -22,6 +22,19 @@ extension `W3C.XML Normalization Tests` {
             #expect(document.root.textContent == "\r\n\r")
             #expect(try W3C.XML.Document(document.encode()).root == document.root)
         }
+
+        @Test(arguments: [
+            ("<?p a&#13;b?>", W3C.XML.Encode.Error.instruction(W3C.XML.Instruction(target: "p", data: "a\rb"))),
+            ("<!--a&#13;b-->", W3C.XML.Encode.Error.comment("a\rb")),
+            ("<![CDATA[a&#13;b]]>", W3C.XML.Encode.Error.cdata("a\rb")),
+        ])
+        func `a carriage return an entity brings where no reference stands is read and not written`(
+            markup: String,
+            refusal: W3C.XML.Encode.Error
+        ) throws {
+            let document = try W3C.XML.Document("<!DOCTYPE a [<!ENTITY e \"\(markup)\">]><a>&e;</a>")
+            #expect(throws: refusal) { try document.encode() }
+        }
     }
 
     @Suite
